@@ -206,6 +206,18 @@
   .act:active{transform:translateY(1px)}
   .act:disabled{opacity:.55;cursor:not-allowed;transform:none}
   .snapnote{color:var(--faint);font-size:12.5px;line-height:1.55;text-align:center;margin:2px 0 0}
+  /* Fecho em massa: positivas (verde) / tudo (vermelho), sempre com confirmação */
+  .bulk-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+  .bulk-actions[hidden]{display:none}
+  .bulk-btn{appearance:none;border:0;border-radius:13px;color:#fff;font:inherit;font-size:14.5px;
+    font-weight:800;line-height:1.3;padding:13px 8px;cursor:pointer;min-height:54px}
+  .bulk-btn.positive{background:linear-gradient(180deg,#2bd465,var(--green-d));
+    box-shadow:0 8px 20px rgba(34,197,94,.25)}
+  .bulk-btn.all{background:linear-gradient(180deg,#f0565b,var(--red-d));
+    box-shadow:0 8px 20px rgba(229,72,77,.25)}
+  .bulk-btn small{display:block;font-size:11.5px;font-weight:600;opacity:.85;margin-top:2px}
+  .bulk-btn:active{transform:translateY(1px)}
+  .bulk-btn:disabled{background:#243a57;color:#7d97b5;cursor:not-allowed;box-shadow:none;transform:none}
   /* Confirmação de ação de posição dentro da app (bottom sheet) */
   .sheet-overlay{position:fixed;inset:0;background:rgba(2,6,14,.72);z-index:60;
     display:flex;align-items:flex-end;justify-content:center;padding:0}
@@ -459,6 +471,14 @@
       <div id="pos-snapshot" hidden>
         <p class="snapmeta" id="snap-meta"></p>
         <div class="snapnotice" id="snap-notice" hidden></div>
+        <div class="bulk-actions" id="bulk-actions" hidden>
+          <button type="button" class="bulk-btn positive" id="btn-close-positive" disabled>
+            Fechar todas positivas<small id="bulk-positive-sub">sem posições positivas</small>
+          </button>
+          <button type="button" class="bulk-btn all" id="btn-close-all" disabled>
+            Fechar tudo<small id="bulk-all-sub">positivas e negativas</small>
+          </button>
+        </div>
         <div id="positions-list"></div>
         <p class="snapnote" id="snap-actions-note">Confirmação aqui na app · execução só após confirmares no bot.</p>
         <button type="button" class="primarybtn" id="btn-refresh-positions" style="margin-top:14px">
@@ -471,7 +491,7 @@
         <b id="pos-empty-title">Sem snapshot do bot, não há posições para mostrar aqui.</b><br>
         <span id="pos-explain">Abre pelo <b>/app</b> no <b>@merencpe_BOT</b> para veres os cartões aqui. Botões de gestão:</span>
         <div class="managechips" aria-label="Botões de gestão no bot">
-          <span>Fechar</span><span>BE</span><span>BE+</span><span>Fechar 50%</span>
+          <span>Fechar</span><span>BE</span><span>BE+</span><span>Fechar 50%</span><span>Fechar todas positivas</span><span>Fechar tudo</span>
         </div>
         Nada executa logo: confirmação primeiro.
       </div>
@@ -1413,12 +1433,15 @@
   });
   $("sheet-confirm").addEventListener("click", function(){
     if (!pendingAction || !canSendData) return;
-    var pos = pendingAction.pos, action = pendingAction.action;
     /* Só aqui sai da app: o sendData fecha a Mini App e o bot cria a
-       proposta, que só executa depois da confirmação na conversa. */
-    var sent = sendToBot(
-      { type: "rocky_trading_position_action", symbol: pos.symbol, action: action },
-      this, "A enviar ao bot…");
+       proposta, que só executa depois da confirmação na conversa.
+       Fecho em massa envia só o âmbito; o bot revalida quais são as
+       posições (positivas, se scope=positive) no momento de executar. */
+    var payload = pendingAction.bulk
+      ? { type: "rocky_trading_close_all", scope: pendingAction.scope }
+      : { type: "rocky_trading_position_action",
+          symbol: pendingAction.pos.symbol, action: pendingAction.action };
+    var sent = sendToBot(payload, this, "A enviar ao bot…");
     if (!sent) return;
     /* Se a app não fechar (ponte não repassada), sendToBot repõe o
        botão e avisa; fechar a folha passado esse tempo para se ver o aviso. */
@@ -1429,6 +1452,93 @@
   function positionAction(pos, action, btn){
     openActionSheet(pos, action, btn);
   }
+  /* Fecho em massa: "Fechar todas positivas" (verde) só fecha as com
+     PnL positivo; "Fechar tudo" (vermelho) fecha positivas e negativas.
+     Nenhum dos dois envia logo: abre sempre a confirmação adicional
+     "Tem a certeza de que queres fechar…?" com os símbolos afetados,
+     a contagem e o PnL % de cada uma. Só o Confirmar dessa folha
+     envia {type:"rocky_trading_close_all", scope:"positive"|"all"}
+     ao bot, que revalida as posições atuais e pede a confirmação
+     final na conversa antes de executar. */
+  function isPositive(pos){
+    var pct = effectivePnlPct(pos);
+    if (pct !== null) return pct > 0;
+    return pos.pnl !== null && pos.pnl > 0;
+  }
+  function bulkPositions(scope){
+    if (snapshotState !== "ok" || !snapshot) return [];
+    return scope === "positive"
+      ? snapshot.positions.filter(isPositive)
+      : snapshot.positions.slice();
+  }
+  function updateBulkButtons(){
+    var box = $("bulk-actions"), posBtn = $("btn-close-positive"),
+        allBtn = $("btn-close-all");
+    var total = (snapshotState === "ok" && snapshot) ? snapshot.positions.length : 0;
+    var positives = bulkPositions("positive").length;
+    box.hidden = total === 0;
+    posBtn.disabled = positives === 0;
+    allBtn.disabled = total === 0;
+    $("bulk-positive-sub").textContent = positives === 0
+      ? "sem posições positivas"
+      : positives === 1 ? "1 posição positiva" : positives + " posições positivas";
+    $("bulk-all-sub").textContent = total === 0
+      ? "sem posições abertas"
+      : total === 1 ? "1 posição · positivas e negativas"
+      : total + " posições · positivas e negativas";
+  }
+  function openBulkSheet(scope, btn){
+    var list = bulkPositions(scope);
+    if (!list.length) return;
+    var isPos = scope === "positive";
+    pendingAction = { bulk: true, scope: scope, positions: list };
+    sheetReturnFocus = btn || null;
+    $("sheet-title").textContent = isPos ? "Fechar todas positivas" : "Fechar tudo";
+    $("sheet-sub").textContent = isPos
+      ? "Tem a certeza de que queres fechar " +
+        (list.length === 1 ? "a posição positiva" : "as " + list.length + " posições positivas") +
+        "? As negativas ficam abertas."
+      : "Tem a certeza de que queres fechar tudo? Isto fecha " +
+        (list.length === 1 ? "a posição aberta" : "as " + list.length + " posições abertas") +
+        ", positivas e negativas.";
+    var rows = $("sheet-rows"); rows.innerHTML = "";
+    sheetRow(rows, "Posições a fechar", String(list.length));
+    list.forEach(function(pos){
+      var pct = effectivePnlPct(pos);
+      var pnlRef = pct !== null ? pct : pos.pnl;
+      sheetRow(rows,
+        pos.symbol.slice(0, -4) + " · " + pos.direction +
+          (pos.leverage !== null ? " " + fmt(pos.leverage, pos.leverage % 1 ? 1 : 0) + "X" : ""),
+        pct !== null ? fmtSigned(pct, 2) + "%" : "PnL % —",
+        pnlRef === null || pnlRef === 0 ? "" : pnlRef > 0 ? "gain" : "risk");
+    });
+    var confirmBtn = $("sheet-confirm");
+    confirmBtn.className = "sheet-confirm " + (isPos ? "beplus" : "close");
+    if (canSendData) {
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = isPos
+        ? "Confirmar: fechar positivas" : "Confirmar: fechar tudo";
+      $("sheet-note").textContent = "Ao confirmares, o pedido vai ao bot e a Mini App fecha " +
+        "(é assim que o Telegram entrega o pedido). Nada executa já: o bot revalida as " +
+        "posições atuais, mostra o resumo final e só executa depois da tua confirmação na conversa.";
+    } else {
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = "Abre pelo /app no bot para enviar";
+      $("sheet-note").textContent = "Nesta abertura não há ligação ao bot, por isso o pedido " +
+        "não pode ser enviado daqui. Fecha e abre a Mini App pelo botão de teclado do /app " +
+        "dentro do @merencpe_BOT. Cancelar fica na app.";
+    }
+    $("action-sheet").hidden = false;
+    document.body.style.overflow = "hidden";
+    $("sheet-cancel").focus();
+    if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.impactOccurred("medium"); } catch(e){} }
+  }
+  $("btn-close-positive").addEventListener("click", function(){
+    openBulkSheet("positive", this);
+  });
+  $("btn-close-all").addEventListener("click", function(){
+    openBulkSheet("all", this);
+  });
   function buildPositionCard(pos){
     var card = document.createElement("div"); card.className = "poscard";
     var head = document.createElement("div"); head.className = "poshead";
@@ -1479,6 +1589,7 @@
     var box = $("pos-snapshot"), list = $("positions-list"), meta = $("snap-meta");
     var refresh = $("btn-refresh-positions");
     list.innerHTML = "";
+    updateBulkButtons();
     if (snapshotState === "none") { box.hidden = true; $("pos-empty").hidden = false; return; }
     box.hidden = false; $("pos-empty").hidden = true;
     $("btn-positions").hidden = true;
@@ -1714,6 +1825,7 @@
     posicoes: { title: "Posições reais · Apex", body:
       "<p>Os cartões vêm num <b>snapshot assinado gerado pelo bot</b> ao enviares <b>/app</b> no @merencpe_BOT: símbolo, PnL, direção e alavancagem, margem, entrada, atual, TP e SL.</p>" +
       "<p><b>Fechar, BE, BE+ e Fechar 50%</b> abrem a confirmação aqui na app. Só ao confirmares é que o pedido vai ao bot, onde dás a confirmação final — nada executa logo.</p>" +
+      "<p><b>Fechar todas positivas</b> (verde) fecha só as posições com PnL positivo; <b>Fechar tudo</b> (vermelho) fecha positivas e negativas. Os dois pedem sempre a confirmação adicional <b>“Tem a certeza de que queres fechar…?”</b>, com os símbolos afetados e o PnL % de cada um, antes de o pedido ir ao bot.</p>" +
       "<p>Máx. <b>10 posições abertas</b>. Atualizar pede um snapshot novo ao bot.</p>" },
     historico: { title: "Histórico", body:
       "<p>Esta página não lê dados da tua conta: as posições abertas vêm no snapshot que o bot gera ao enviares <b>/app</b> no @merencpe_BOT.</p>" +
