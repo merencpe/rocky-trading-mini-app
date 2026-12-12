@@ -216,6 +216,7 @@
   .bulk-btn.all{background:linear-gradient(180deg,#f0565b,var(--red-d));
     box-shadow:0 8px 20px rgba(229,72,77,.25)}
   .bulk-btn small{display:block;font-size:11.5px;font-weight:600;opacity:.85;margin-top:2px}
+  .bulk-count{font-variant-numeric:tabular-nums;white-space:nowrap}
   .bulk-btn:active{transform:translateY(1px)}
   .bulk-btn:disabled{background:#243a57;color:#7d97b5;cursor:not-allowed;box-shadow:none;transform:none}
   /* Confirmação de ação de posição dentro da app (bottom sheet) */
@@ -473,10 +474,10 @@
         <div class="snapnotice" id="snap-notice" hidden></div>
         <div class="bulk-actions" id="bulk-actions" hidden>
           <button type="button" class="bulk-btn positive" id="btn-close-positive" disabled>
-            Fechar todas positivas<small id="bulk-positive-sub">sem posições positivas</small>
+            Fechar POSITIVAS <span class="bulk-count" id="bulk-positive-count">(0)</span><small id="bulk-positive-sub">sem posições positivas</small>
           </button>
           <button type="button" class="bulk-btn all" id="btn-close-all" disabled>
-            Fechar tudo<small id="bulk-all-sub">positivas e negativas</small>
+            Fechar tudo <span class="bulk-count" id="bulk-all-count">(0)</span><small id="bulk-all-sub">positivas e negativas</small>
           </button>
         </div>
         <div id="positions-list"></div>
@@ -1479,13 +1480,21 @@
     box.hidden = total === 0;
     posBtn.disabled = positives === 0;
     allBtn.disabled = total === 0;
+    /* Contagem no próprio botão: verde = POSITIVAS (n.º de positivas
+       abertas), com o total de abertas no texto pequeno; vermelho =
+       total abertas (ex.: Fechar tudo (10)). */
+    $("bulk-positive-count").textContent = "(" + positives + ")";
+    $("bulk-all-count").textContent = "(" + total + ")";
+    posBtn.setAttribute("aria-label",
+      "Fechar positivas (" + positives + " de " + total + " posições abertas)");
+    allBtn.setAttribute("aria-label",
+      "Fechar tudo (" + total + (total === 1 ? " posição aberta" : " posições abertas") + ")");
     $("bulk-positive-sub").textContent = positives === 0
-      ? "sem posições positivas"
-      : positives === 1 ? "1 posição positiva" : positives + " posições positivas";
+      ? "sem posições positivas · " + total + " abertas"
+      : "de " + total + (total === 1 ? " posição aberta" : " posições abertas");
     $("bulk-all-sub").textContent = total === 0
       ? "sem posições abertas"
-      : total === 1 ? "1 posição · positivas e negativas"
-      : total + " posições · positivas e negativas";
+      : "positivas e negativas";
   }
   function openBulkSheet(scope, btn){
     var list = bulkPositions(scope);
