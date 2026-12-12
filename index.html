@@ -661,8 +661,8 @@
 (function () {
   "use strict";
 
-  /* 24 moedas aprovadas para operar */
-  var COINS = ["BTC","ETH","SOL","XRP","BNB","DOGE","ADA","LINK","AVAX","NEAR","LTC","SUI","APT","ARB","FIL","ENS","WIF","HBAR","POL","VIRTUAL","AAVE","CHZ","HYPE","ZEC"];
+  /* 23 moedas aprovadas para operar */
+  var COINS = ["BTC","ETH","SOL","XRP","BNB","DOGE","ADA","LINK","AVAX","NEAR","LTC","SUI","APT","ARB","FIL","ENS","WIF","HBAR","POL","VIRTUAL","AAVE","HYPE","ZEC"];
   var MAX_BALANCE_PCT = 3, MAX_LEV = 10, MAX_OPEN_POSITIONS = 10;
 
   var tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
@@ -901,7 +901,7 @@
     var coin = normalizeSymbol(el.symbol.value);
     if (!coin) bad("symbol", "Escolhe um símbolo, por exemplo BTC.");
     else if (COINS.indexOf(coin) === -1)
-      bad("symbol", "“" + coin + "” não está nas 24 moedas aprovadas. Escolhe uma da lista.");
+      bad("symbol", "“" + coin + "” não está nas 23 moedas aprovadas. Escolhe uma da lista.");
 
     var balancePct = parseNum(el.balancepct.value);
     if (!isFinite(balancePct) || balancePct <= 0) bad("balancepct", "Indica a percentagem do saldo da conta real, por exemplo 2 para 2% do saldo.");
@@ -2313,7 +2313,7 @@
       "<li><b>Risco até ao SL</b> em USDT e % do saldo</li></ul>" +
       "<p>Com Valores Ocultos fica tudo mascarado. O bot confirma sempre com o saldo atual da Apex antes de executar.</p>" },
     simbolo: { title: "Símbolo", body:
-      "<p>Uma das <b>24 moedas aprovadas</b>: BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK, AVAX, NEAR, LTC, SUI, APT, ARB, FIL, ENS, WIF, HBAR, POL, VIRTUAL, AAVE, CHZ, HYPE e ZEC. Escreve só a moeda (ex.: <b>BTC</b>) ou o par completo (BTCUSDT), ou usa os atalhos.</p>" },
+      "<p>Uma das <b>23 moedas aprovadas</b>: BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK, AVAX, NEAR, LTC, SUI, APT, ARB, FIL, ENS, WIF, HBAR, POL, VIRTUAL, AAVE, HYPE e ZEC. Escreve só a moeda (ex.: <b>BTC</b>) ou o par completo (BTCUSDT), ou usa os atalhos.</p>" },
     saldo: { title: "% saldo Apex", body:
       "<p>% do saldo da conta real usada como margem nesta operação — <b>máx. 3%</b>. Podes escrever outro valor até 3, ou usar 1% / 2% / 3%.</p>" +
       "<p>Com <b>Valores Mostrados</b>, a margem em USDT aparece em <b>Valores da conta</b> (margem = saldo × percentagem). O bot confirma com o saldo atual antes de executar.</p>" },
