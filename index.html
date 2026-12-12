@@ -25,8 +25,45 @@
   }
   .wrap{max-width:520px;margin:0 auto;padding:14px 14px 28px}
 
+  /* Topo: separadores + lâmpada da calculadora de risco */
+  .toprow{display:flex;gap:8px;align-items:stretch}
+  .lampbtn{appearance:none;flex:none;width:52px;border:1px solid var(--line);border-radius:14px;
+    background:#060f1e;color:var(--amber);cursor:pointer;display:flex;align-items:center;justify-content:center;
+    min-height:52px;padding:0}
+  .lampbtn svg{width:26px;height:26px}
+  .lampbtn[aria-expanded="true"]{background:rgba(245,184,61,.14);border-color:rgba(245,184,61,.65);
+    box-shadow:0 0 18px rgba(245,184,61,.25)}
+  .lampbtn:active{transform:translateY(1px)}
+
+  /* Calculadora de risco (só referência; não altera limites) */
+  .riskcalc{margin-top:12px;background:linear-gradient(180deg,#0d1d36,#0a1830);
+    border:1px solid rgba(245,184,61,.45);border-radius:16px;padding:16px}
+  .riskcalc[hidden]{display:none}
+  .riskcalc-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+  .riskcalc-head h2{margin:0;font-size:13px;letter-spacing:.16em;color:var(--amber);font-weight:800}
+  .riskclose{appearance:none;border:1px solid var(--line2);background:#0a1c34;color:#c7d7ec;font:inherit;
+    font-size:17px;font-weight:700;width:40px;height:40px;border-radius:10px;cursor:pointer;flex:none;line-height:1}
+  .riskacct{font-size:15px;line-height:1.75;color:#c7d7ec;font-variant-numeric:tabular-nums}
+  .riskacct b{color:#fff}
+  .riskinputs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 6px}
+  .riskinputs label{font-size:11.5px;letter-spacing:.06em;font-weight:700;color:#c7d7ec;
+    text-transform:uppercase;line-height:1.4;display:block;margin-bottom:6px}
+  .riskinputs input{min-height:48px;text-align:center;padding:10px 8px;font-size:18px}
+  .riskrows{margin-top:10px;border-top:1px solid var(--line)}
+  .riskrow{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;padding:9px 2px;
+    border-bottom:1px solid var(--line);font-size:15px;font-variant-numeric:tabular-nums}
+  .riskrow .n{font-weight:800;color:#fff;white-space:nowrap}
+  .riskrow .pct{font-weight:800;color:var(--amber);white-space:nowrap}
+  .riskrow .amt{font-weight:800;color:#4ade80;white-space:nowrap}
+  .riskrow .amt.masked{color:var(--muted)}
+  .riskrow .each{color:var(--muted)}
+  .riskrow .over{color:#f7c948;font-size:12px;font-weight:700}
+  .risknote{margin:10px 0 0;color:var(--faint);font-size:12.5px;line-height:1.55}
+  .riskwarn{margin:10px 0 0;background:rgba(245,184,61,.09);border:1px solid rgba(245,184,61,.4);
+    border-radius:10px;padding:10px 12px;color:#f7e3b0;font-size:12.5px;line-height:1.55}
+
   /* Tabs — como no exemplo */
-  .tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;background:#060f1e;border:1px solid var(--line);border-radius:14px;padding:4px}
+  .tabs{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;background:#060f1e;border:1px solid var(--line);border-radius:14px;padding:4px}
   .tab{appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;font-weight:600;font-size:15px;
        padding:11px 4px;border-radius:10px;cursor:pointer;min-height:44px}
   .tab[aria-selected="true"]{background:linear-gradient(180deg,#1c3d6b,#16325c);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
@@ -48,6 +85,21 @@
   .card h1{margin:0 0 4px;font-size:13px;letter-spacing:.18em;color:#7fb0e8;font-weight:700}
   .limits{margin:0 0 16px;color:var(--muted);font-size:12.5px;line-height:1.5}
   .limits b{color:var(--text);font-weight:600}
+
+  /* Valores da conta (snapshot do bot) no formulário de Trading */
+  .acctvalues{background:#060f1e;border:1px solid var(--line);border-radius:14px;
+    padding:12px 14px 10px;margin:0 0 16px}
+  .acctvalues h2{margin:0 0 10px;font-size:11.5px;letter-spacing:.14em;color:#7fb0e8;font-weight:700}
+  .acctgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+  .acctcell.wide{grid-column:span 2}
+  .acctlabel{font-size:11px;letter-spacing:.06em;font-weight:700;color:var(--muted);text-transform:uppercase}
+  .acctval{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:2px;overflow-wrap:anywhere}
+  .acctval small{display:block;font-size:11.5px;font-weight:500;color:var(--faint);margin-top:1px}
+  .acctnote{margin:10px 0 2px;color:var(--faint);font-size:12.5px;line-height:1.5}
+  .acctbtn{width:100%;appearance:none;background:transparent;border:1px solid var(--blue);border-radius:12px;
+    color:#9fd8ff;font:inherit;font-size:14px;font-weight:700;padding:11px;cursor:pointer;min-height:44px;margin-top:10px}
+  .acctbtn[hidden]{display:none}
+  .acctbtn:disabled{opacity:.6;cursor:wait}
 
   .row{display:grid;grid-template-columns:104px 1fr;align-items:center;gap:12px;margin-bottom:12px}
   .row label{font-size:11.5px;letter-spacing:.07em;font-weight:700;color:#c7d7ec;line-height:1.35;text-transform:uppercase;overflow-wrap:normal}
@@ -107,7 +159,7 @@
     text-decoration:none;font-weight:800;font-size:16px;padding:16px;border-radius:14px;min-height:54px}
   .botbtn small{display:block;font-weight:500;font-size:13px;color:#cfe2fb;margin-top:3px}
   .botbtn[hidden],.primarybtn[hidden]{display:none}
-  /* Interruptor global mostrar/ocultar valores (toda a app; saldo sempre oculto) */
+  /* Interruptor global mostrar/ocultar valores (toda a app; saldo oculto por omissão) */
   .valuesbar{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;
     background:#060f1e;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
   .valuesbar .vlabel{font-size:13px;color:var(--muted);line-height:1.4}
@@ -159,20 +211,54 @@
 <body>
 <div class="wrap">
 
-  <div class="tabs" role="tablist" aria-label="Secções">
-    <button class="tab" role="tab" id="tab-trading" aria-selected="true" data-panel="panel-trading">Trading</button>
-    <button class="tab" role="tab" id="tab-posicoes" aria-selected="false" data-panel="panel-posicoes">Posições</button>
-    <button class="tab" role="tab" id="tab-historico" aria-selected="false" data-panel="panel-historico">Histórico</button>
+  <div class="toprow">
+    <div class="tabs" role="tablist" aria-label="Secções">
+      <button class="tab" role="tab" id="tab-trading" aria-selected="true" data-panel="panel-trading">Trading</button>
+      <button class="tab" role="tab" id="tab-posicoes" aria-selected="false" data-panel="panel-posicoes">Posições</button>
+      <button class="tab" role="tab" id="tab-historico" aria-selected="false" data-panel="panel-historico">Histórico</button>
+    </div>
+    <button type="button" class="lampbtn" id="risk-lamp" aria-expanded="false" aria-controls="riskcalc" aria-label="Calculadora de risco">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 2.5v1.6M4.9 4.9l1.1 1.1M19.1 4.9 18 6M2.8 12h1.7M19.5 12h1.7"/>
+        <path d="M12 5a5.5 5.5 0 0 0-3.6 9.7c.7.6 1.1 1.4 1.1 2.3h5c0-.9.4-1.7 1.1-2.3A5.5 5.5 0 0 0 12 5z"/>
+        <path d="M9.5 20h5M10.5 22h3"/>
+      </svg>
+    </button>
   </div>
+
+  <section class="riskcalc" id="riskcalc" aria-label="Calculadora de risco" hidden>
+    <div class="riskcalc-head">
+      <h2>CALCULADORA DE RISCO</h2>
+      <button type="button" class="riskclose" id="risk-close" aria-label="Fechar calculadora de risco">×</button>
+    </div>
+    <div class="riskacct">
+      Saldo da conta: <b id="risk-balance">•••••• USDT</b><br>
+      Saldo disponível: <b id="risk-available">•••••• USDT</b><br>
+      PnL não realizado: <b id="risk-pnl">•••••• USDT</b>
+    </div>
+    <div class="riskinputs">
+      <div>
+        <label for="risk-total">% total para arriscar</label>
+        <input id="risk-total" value="10" inputmode="decimal" aria-label="Percentagem total para arriscar" />
+      </div>
+      <div>
+        <label for="risk-trades">Máx. trades (até 10)</label>
+        <input id="risk-trades" value="5" inputmode="numeric" aria-label="Número máximo de trades, até 10" />
+      </div>
+    </div>
+    <div class="riskrows" id="risk-rows"></div>
+    <p class="risknote" id="risk-note">Ocultos por omissão: com Valores Mostrados, o cálculo usa o saldo do snapshot do bot.</p>
+    <p class="riskwarn"><b>Só referência:</b> esta calculadora não altera os limites reais — margem máx. <b>3% do saldo por operação</b>, máx. 10 posições abertas, alavancagem até 10x. Linhas acima de 3% por trade continuam bloqueadas na app/bot.</p>
+  </section>
 
   <div class="realacct" role="note">
     <span class="dot" aria-hidden="true"></span>
-    <div><b>CONTA REAL · APEX</b><br><span>Dinheiro real. Nada executa sem veres o resumo e confirmares no bot. Saldo sempre oculto.</span></div>
+    <div><b>CONTA REAL · APEX</b><br><span>Dinheiro real. Nada executa sem veres o resumo e confirmares no bot. Saldo oculto por omissão — só aparece com Valores Mostrados.</span></div>
   </div>
 
   <div class="valuesbar">
-    <div class="vlabel"><b>Valores</b> · margem e PnL em toda a app<br><span id="values-state">Ocultos nos cartões do bot (••••) · Saldo sempre oculto</span></div>
-    <button type="button" class="switch" id="values-toggle" aria-pressed="false" aria-label="Mostrar ou ocultar margem e PnL">Ocultos</button>
+    <div class="vlabel"><b>Valores</b> · saldo, margem e PnL em toda a app<br><span id="values-state">Ocultos por omissão (••••••) · só aparecem com Mostrados</span></div>
+    <button type="button" class="switch" id="values-toggle" aria-pressed="false" aria-label="Mostrar ou ocultar saldo, margem e PnL">Ocultos</button>
   </div>
 
   <div class="outside" id="outside" hidden>
@@ -186,7 +272,35 @@
 
       <div class="formview" id="formview">
         <h1>NOVA OPERAÇÃO</h1>
-        <p class="limits">Limites: margem até <b>3% do saldo</b> (oculto) por operação · máx. <b>10 posições abertas</b> · alavancagem até <b>10x</b> · <b>SL obrigatório</b> · <b>TP opcional</b> (máx. 1)</p>
+        <p class="limits">Limites: margem até <b>3% do saldo</b> por operação · máx. <b>10 posições abertas</b> · alavancagem até <b>10x</b> · <b>SL obrigatório</b> · <b>TP opcional</b> (máx. 1)</p>
+
+        <div class="acctvalues" aria-label="Valores da conta Apex">
+          <h2>VALORES DA CONTA · APEX</h2>
+          <div class="acctgrid">
+            <div class="acctcell">
+              <div class="acctlabel" id="acct-balance-label">Saldo / Equity</div>
+              <div class="acctval"><span id="acct-balance">•••••• $</span><small id="acct-balance-sub"></small></div>
+            </div>
+            <div class="acctcell">
+              <div class="acctlabel">Disponível</div>
+              <div class="acctval"><span id="acct-available">•••••• $</span></div>
+            </div>
+            <div class="acctcell">
+              <div class="acctlabel">Margem calculada</div>
+              <div class="acctval"><span id="acct-margin">•••••• $</span><small id="acct-margin-sub">preenche a % do saldo</small></div>
+            </div>
+            <div class="acctcell">
+              <div class="acctlabel">Valor da ordem</div>
+              <div class="acctval"><span id="acct-order">•••••• $</span><small id="acct-order-sub">margem × alavancagem</small></div>
+            </div>
+            <div class="acctcell wide">
+              <div class="acctlabel">Risco até ao SL</div>
+              <div class="acctval risk"><span id="acct-risk">•••••• $</span><small id="acct-risk-sub">preenche o SL</small></div>
+            </div>
+          </div>
+          <p class="acctnote" id="acct-note">Ocultos por omissão. Carrega em Valores: Mostrados para veres saldo, disponível e os cálculos em USDT.</p>
+          <button type="button" class="acctbtn" id="acct-request" hidden>Pedir valores ao bot</button>
+        </div>
 
         <form id="order-form" novalidate autocomplete="off">
           <div class="row">
@@ -206,7 +320,7 @@
             </div>
           </div>
           <div class="chips" id="balancepct-chips" aria-label="Percentagens rápidas do saldo"></div>
-          <p class="fieldnote">% do saldo da conta real (oculto); a margem é calculada pelo bot a partir do saldo atual da Apex. Podes escrever outro valor até 3.</p>
+          <p class="fieldnote">% do saldo da conta real; com Valores Mostrados, a margem em USDT aparece em Valores da conta. Podes escrever outro valor até 3.</p>
           <p class="err" id="err-balancepct" hidden></p>
 
           <div class="row">
@@ -224,7 +338,7 @@
               <input id="ordervalue" class="unit-long" readonly value="0,00" tabindex="-1" aria-label="Valor da ordem Apex em percentagem do saldo, calculado automaticamente" /><span class="unit">% saldo</span>
             </div>
           </div>
-          <p class="fieldnote">Em USDT, o valor da ordem é calculado pelo bot a partir do saldo atual da Apex e mostrado no resumo de confirmação no bot.</p>
+          <p class="fieldnote">Valor da ordem = margem × alavancagem. Em USDT aparece em Valores da conta com Valores Mostrados; o bot confirma com o saldo atual da Apex.</p>
 
           <div class="row">
             <label for="tp">TP %<small>opcional</small></label>
@@ -270,7 +384,7 @@
           <div class="srow"><dt>Risco / retorno</dt><dd id="sum-rr">—</dd></div>
           <div class="srow"><dt>Operações abertas</dt><dd>Máx. 10<small>o bot bloqueia a 11.ª abertura · margem total máx. 30% do saldo (10 × 3%)</small></dd></div>
         </dl>
-        <p class="hint">CONTA REAL: % do saldo (oculto); a margem é calculada pelo bot a partir do saldo atual da Apex (saldo × percentagem). Valores aproximados, sem taxas nem slippage. Ao enviares, o bot mostra o resumo final e a operação só executa depois da tua confirmação lá; o bot verifica o saldo, o preço atual e o limite de 10 posições abertas antes de executar.</p>
+        <p class="hint">CONTA REAL: com Valores Mostrados, margem, valor da ordem e risco em USDT vêm do saldo do snapshot do bot; com Ocultos ficam mascarados. O bot confirma sempre com o saldo atual da Apex (saldo × percentagem) antes de executar. Valores aproximados, sem taxas nem slippage. Ao enviares, o bot mostra o resumo final e a operação só executa depois da tua confirmação lá; o bot verifica o saldo, o preço atual e o limite de 10 posições abertas antes de executar.</p>
         <button type="button" class="confirm long" id="btn-confirm">Enviar ao bot para confirmar</button>
         <button type="button" class="back" id="btn-back">Voltar e editar</button>
       </div>
@@ -311,7 +425,7 @@
         Abrir o @merencpe_BOT
         <small>depois escreve /posicoes para veres as posições reais</small>
       </a>
-      <p class="hint"><span id="pos-values-hint">Valores ocultos: ao pedires as posições, o bot mascara margem e PnL. O saldo fica sempre oculto (••••••).</span><br>
+      <p class="hint"><span id="pos-values-hint">Valores ocultos por omissão: ao pedires as posições, o bot mascara saldo, margem e PnL. Só aparecem com Valores Mostrados.</span><br>
       Limite do bot: máximo de <b>10 posições abertas</b> ao mesmo tempo.</p>
     </div>
   </section>
@@ -333,7 +447,7 @@
     </div>
   </section>
 
-  <footer>Rocky Trading · @merencpe_BOT · Conta real Apex<br>Sem chaves nesta página: as posições vêm num snapshot gerado pelo bot e a gestão confirma-se sempre na conversa. Saldo sempre oculto.</footer>
+  <footer>Rocky Trading · @merencpe_BOT · Conta real Apex<br>Sem chaves nesta página: as posições vêm num snapshot gerado pelo bot e a gestão confirma-se sempre na conversa. Saldo oculto por omissão, só com Valores Mostrados.</footer>
 </div>
 
 <script>
@@ -473,16 +587,18 @@
   }
 
   function updateOrderValue(){
-    /* Sem saldo conhecido nesta página: só a exposição em % do saldo.
-       O valor em USDT é calculado pelo bot a partir do saldo atual. */
+    /* Exposição em % do saldo neste campo; os USDT (saldo do snapshot ×
+       %, margem × alavancagem, risco até ao SL) vão para o painel
+       Valores da conta, mascarados com Valores Ocultos. */
     var p = parseNum(el.balancepct.value), l = parseNum(el.leverage.value);
     el.ordervalue.value = (isFinite(p) && isFinite(l) && p > 0 && l > 0) ? fmt(p * l, 2) : "0,00";
+    renderTradingValues();
   }
   ["balancepct","leverage"].forEach(function(f){
     el[f].addEventListener("input", function(){ clearErr(f); updateOrderValue(); });
   });
   ["symbol","tp","sl"].forEach(function(f){
-    el[f].addEventListener("input", function(){ clearErr(f); });
+    el[f].addEventListener("input", function(){ clearErr(f); updateOrderValue(); });
   });
 
   function validate(){
@@ -525,8 +641,9 @@
     if (!v) { if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.notificationOccurred("error"); } catch(e){} } return; }
     pending = { direction: direction, coin: v.coin, balancePct: v.balancePct, leverage: v.leverage, tp: v.tp, sl: v.sl };
 
-    /* Tudo em % do saldo: esta página não conhece o saldo, por isso não
-       inventa valores em USDT. Margem USDT = saldo × balancePct (no bot). */
+    /* % do saldo sempre; USDT só com Valores Mostrados e saldo no
+       snapshot (margem = saldo × balancePct). Ocultos mascara os USDT.
+       O bot confirma com o saldo atual antes de executar. */
     var valuePct = v.balancePct * v.leverage;
     var riskPct = valuePct * v.sl / 100, gainPct = (v.tp === null) ? null : valuePct * v.tp / 100;
     var isLong = direction === "LONG";
@@ -540,17 +657,36 @@
     var pctSmall = document.createElement("small");
     pctSmall.textContent = "máx. " + MAX_BALANCE_PCT + "% por operação";
     $("sum-balancepct").appendChild(pctSmall);
-    $("sum-margin").innerHTML = "";
-    $("sum-margin").appendChild(document.createTextNode("Calculada pelo bot"));
-    var marginSmall = document.createElement("small");
-    marginSmall.textContent = "saldo atual da Apex (oculto) × " + fmt(v.balancePct, 2) + "%";
-    $("sum-margin").appendChild(marginSmall);
+    var base = accountBase(), baseUsdt = base ? base.value : null;
+    var marginUsdt = baseUsdt !== null ? baseUsdt * v.balancePct / 100 : null;
+    var orderUsdt = marginUsdt !== null ? marginUsdt * v.leverage : null;
+    var showUsdt = showValues && orderUsdt !== null;
+    function sumCell(id, main, small){
+      var dd = $(id); dd.innerHTML = "";
+      dd.appendChild(document.createTextNode(main));
+      if (small) {
+        var sm = document.createElement("small"); sm.textContent = small;
+        dd.appendChild(sm);
+      }
+    }
+    if (showUsdt)
+      sumCell("sum-margin", fmtUsdt(marginUsdt),
+        fmt(v.balancePct, 2) + "% do " + base.label + " (snapshot do bot)");
+    else if (showValues)
+      sumCell("sum-margin", "Calculada pelo bot",
+        "snapshot sem saldo — pede valores ao bot; margem = saldo atual × " + fmt(v.balancePct, 2) + "%");
+    else
+      sumCell("sum-margin", "•••••• $",
+        fmt(v.balancePct, 2) + "% do saldo — Valores Ocultos");
     $("sum-lev").textContent = fmt(v.leverage, v.leverage % 1 ? 1 : 0) + "x";
-    $("sum-value").innerHTML = "";
-    $("sum-value").appendChild(document.createTextNode(fmt(valuePct, 2) + "% do saldo"));
-    var valueSmall = document.createElement("small");
-    valueSmall.textContent = "em USDT, calculado pelo bot a partir do saldo atual da Apex";
-    $("sum-value").appendChild(valueSmall);
+    if (showUsdt)
+      sumCell("sum-value", fmtUsdt(orderUsdt),
+        fmt(valuePct, 2) + "% do saldo · margem × " + fmt(v.leverage, v.leverage % 1 ? 1 : 0) + "x");
+    else if (showValues)
+      sumCell("sum-value", fmt(valuePct, 2) + "% do saldo",
+        "em USDT, calculado pelo bot a partir do saldo atual da Apex");
+    else
+      sumCell("sum-value", "•••••• $", fmt(valuePct, 2) + "% do saldo — Valores Ocultos");
     $("sum-tp").innerHTML = "";
     var tpSmall = document.createElement("small");
     if (v.tp === null) {
@@ -566,8 +702,21 @@
     var slSmall = document.createElement("small");
     slSmall.textContent = isLong ? "fecha em perda se descer" : "fecha em perda se subir";
     $("sum-sl").appendChild(slSmall);
-    $("sum-risk").textContent = "−" + fmt(riskPct, 2) + "% do saldo";
-    $("sum-gain").textContent = (gainPct === null) ? "Sem TP" : "+" + fmt(gainPct, 2) + "% do saldo";
+    if (showUsdt)
+      sumCell("sum-risk", "−" + fmtUsdt(orderUsdt * v.sl / 100),
+        "−" + fmt(riskPct, 2) + "% do saldo");
+    else if (showValues)
+      sumCell("sum-risk", "−" + fmt(riskPct, 2) + "% do saldo", "");
+    else
+      sumCell("sum-risk", "•••••• $", "−" + fmt(riskPct, 2) + "% do saldo — Valores Ocultos");
+    if (gainPct === null) sumCell("sum-gain", "Sem TP", "");
+    else if (showUsdt)
+      sumCell("sum-gain", "+" + fmtUsdt(orderUsdt * v.tp / 100),
+        "+" + fmt(gainPct, 2) + "% do saldo");
+    else if (showValues)
+      sumCell("sum-gain", "+" + fmt(gainPct, 2) + "% do saldo", "");
+    else
+      sumCell("sum-gain", "•••••• $", "+" + fmt(gainPct, 2) + "% do saldo — Valores Ocultos");
     $("sum-rr").textContent = (v.tp === null) ? "— (sem TP)" : "1 : " + fmt(v.tp / v.sl, 2);
 
     var confirm = $("btn-confirm");
@@ -638,8 +787,8 @@
      snapshot mascarado envia {type:"rocky_trading_values", showValues} e
      cada botão de gestão envia {type:"rocky_trading_position_action",
      symbol, action}; o bot responde com snapshot novo ou com a proposta,
-     sempre com resumo e confirmação antes de executar. Saldo sempre
-     oculto. */
+     sempre com resumo e confirmação antes de executar. Saldo oculto por
+     omissão: só vem no snapshot e só aparece com Valores Mostrados. */
   /* ---------- Snapshot de posições gerado pelo bot ----------
      O bot gera o URL do /app com ?snapshot=<base64url(JSON)> (também
      aceita JWT header.payload.assinatura e o parâmetro no hash).
@@ -647,10 +796,14 @@
      segredos, não faz fetch nem guarda nada; a expiração aqui é só UX
      para não mostrar posições velhas como atuais. Cada ação volta ao
      bot por sendData e o bot revalida e pede confirmação antes de
-     executar. O saldo nunca vem no snapshot nem é mostrado.
-     Formato: {showValues, issuedAt, expiresAt, positions:[{symbol,
-     direction, leverage, margin, entryPrice, markPrice, tp, sl,
-     pnl, pnlPct}]} — tempos em epoch (s ou ms) ou ISO. */
+     executar. Com Valores Mostrados o snapshot traz também a conta
+     (saldo/equity/disponível) para a pestana Trading calcular margem,
+     valor da ordem e risco em USDT; com Ocultos vem mascarado e a
+     página mascara tudo outra vez.
+     Formato: {showValues, issuedAt, expiresAt, balance, equity,
+     available, positions:[{symbol, direction, leverage, margin,
+     entryPrice, markPrice, tp, sl, pnl, pnlPct}]} — tempos em epoch
+     (s ou ms) ou ISO. */
   function b64urlDecode(s){
     s = s.replace(/-/g, "+").replace(/_/g, "/");
     while (s.length % 4) s += "=";
@@ -730,6 +883,29 @@
     if (typeof v === "string") { var d = Date.parse(v); return isFinite(d) ? d : null; }
     return null;
   }
+  function accountNum(v){
+    if (v && typeof v === "object")
+      v = pick(v, ["amount","value","usdt","total","balance","equity","available"]);
+    return snapNum(v);
+  }
+  function parseAccount(obj){
+    var containers = [obj];
+    ["account","wallet","balances","accountInfo","equityInfo","conta","data"].forEach(function(k){
+      if (obj && obj[k] && typeof obj[k] === "object") containers.push(obj[k]);
+    });
+    function find(keys){
+      for (var i = 0; i < containers.length; i++) {
+        var n = accountNum(pick(containers[i], keys));
+        if (n !== null) return n;
+      }
+      return null;
+    }
+    return {
+      balance: find(["balance","saldo","totalBalance","walletBalance","accountBalance","balanceUsdt","balanceUSDT","cashBalance"]),
+      equity: find(["equity","totalEquity","accountEquity","equityUsdt","equityUSDT","netEquity","patrimonio"]),
+      available: find(["available","availableBalance","availableUsdt","availableUSDT","freeBalance","disponivel","availableMargin","marginAvailable","freeMargin","withdrawable"])
+    };
+  }
   function sanitizePosition(p){
     if (!p || typeof p !== "object") return null;
     var sym = String(pick(p, ["symbol","pair","coin","ticker"]) || "")
@@ -786,6 +962,7 @@
           expiresAt: snapTime(pick(snapshotObj, ["expiresAt","exp","expiry","validUntil"])),
           readAt: snapTime(pick(snapshotObj, ["at","readAt","verifiedAt"])),
           stale: pick(snapshotObj, ["stale"]) === true,
+          account: parseAccount(snapshotObj),
           positions: positions
         };
         snapshotState = (snapshot.expiresAt && Date.now() > snapshot.expiresAt) ? "expired" : "ok";
@@ -806,6 +983,208 @@
       return p.margin !== null || p.pnl !== null;
     }));
   }
+  function snapshotHasAccountValues(){
+    return !!(snapshot && snapshot.account &&
+      (snapshot.account.balance !== null || snapshot.account.equity !== null ||
+       snapshot.account.available !== null));
+  }
+  /* Base da margem: saldo do snapshot, ou equity se só vier equity.
+     Só com snapshot válido: expirado/inválido nunca mostra valores. */
+  function accountBase(){
+    if (snapshotState !== "ok" || !snapshot || !snapshot.account) return null;
+    if (snapshot.account.balance !== null)
+      return { value: snapshot.account.balance, label: "saldo" };
+    if (snapshot.account.equity !== null)
+      return { value: snapshot.account.equity, label: "equity" };
+    return null;
+  }
+  function fmtUsdt(n){
+    var a = Math.abs(n);
+    return fmt(n, (a > 0 && a < 1) ? 4 : 2) + " $";
+  }
+  /* Valores da conta na pestana Trading: saldo/equity, disponível,
+     margem = % × saldo, valor da ordem = margem × alavancagem e risco
+     até ao SL em USDT e % do saldo. Mostrados + snapshot com conta
+     mostra; Ocultos mascara tudo; Mostrados sem conta explica e, no
+     Telegram, oferece pedir um snapshot com valores ao bot. */
+  function renderTradingValues(){
+    var pct = parseNum(el.balancepct.value),
+        lev = parseNum(el.leverage.value),
+        sl = parseNum(el.sl.value);
+    var acct = (snapshotState === "ok" && snapshot) ? snapshot.account : null;
+    var hasAcct = !!(acct && (acct.balance !== null || acct.equity !== null ||
+                              acct.available !== null));
+    var visible = !!showValues && hasAcct;
+    var base = accountBase();
+    var margin = (base && isFinite(pct) && pct > 0) ? base.value * pct / 100 : null;
+    var order = (margin !== null && isFinite(lev) && lev > 0) ? margin * lev : null;
+    var risk = (order !== null && isFinite(sl) && sl > 0) ? order * sl / 100 : null;
+    var riskPct = (isFinite(pct) && pct > 0 && isFinite(lev) && lev > 0 &&
+                   isFinite(sl) && sl > 0) ? pct * lev * sl / 100 : null;
+    function cell(id, usdt){
+      $(id).textContent = !showValues ? "•••••• $"
+        : (visible && usdt !== null) ? fmtUsdt(usdt) : "—";
+    }
+    var balLabel = $("acct-balance-label"), balSub = $("acct-balance-sub");
+    if (visible && acct.balance !== null && acct.equity !== null &&
+        Math.abs(acct.balance - acct.equity) > 0.005) {
+      balLabel.textContent = "Saldo";
+      cell("acct-balance", acct.balance);
+      balSub.textContent = "Equity " + fmtUsdt(acct.equity);
+    } else if (visible && acct.balance === null && acct.equity !== null) {
+      balLabel.textContent = "Equity";
+      cell("acct-balance", acct.equity);
+      balSub.textContent = "";
+    } else {
+      balLabel.textContent = "Saldo / Equity";
+      cell("acct-balance", acct ? (acct.balance !== null ? acct.balance : acct.equity) : null);
+      balSub.textContent = "";
+    }
+    cell("acct-available", acct ? acct.available : null);
+    cell("acct-margin", margin);
+    $("acct-margin-sub").textContent = (isFinite(pct) && pct > 0)
+      ? fmt(pct, 2) + "% do " + (base ? base.label : "saldo")
+      : "preenche a % do saldo";
+    cell("acct-order", order);
+    $("acct-order-sub").textContent = (isFinite(lev) && lev > 0)
+      ? "margem × " + fmt(lev, lev % 1 ? 1 : 0) + "x"
+      : "margem × alavancagem";
+    $("acct-risk").textContent = !showValues ? "•••••• $"
+      : (visible && risk !== null) ? "−" + fmtUsdt(risk) : "—";
+    $("acct-risk-sub").textContent = (riskPct !== null)
+      ? "−" + fmt(riskPct, 2) + "% do saldo · SL −" + fmt(sl, 2) + "%"
+      : "preenche o SL";
+    var note = $("acct-note"), req = $("acct-request");
+    if (!showValues) {
+      note.textContent = "Ocultos por omissão. Carrega em Valores: Mostrados para veres saldo, disponível e os cálculos em USDT.";
+      req.hidden = true;
+    } else if (visible) {
+      note.textContent = "Do snapshot do bot" +
+        (snapshot.issuedAt ? " das " + fmtClock(snapshot.issuedAt) : "") +
+        ": margem = % do " + (base ? base.label : "saldo") +
+        ", valor da ordem = margem × alavancagem. O bot confirma com o saldo atual da Apex antes de executar.";
+      req.hidden = true;
+    } else if (snapshotState === "expired" || snapshotState === "invalid") {
+      note.textContent = "Valores Mostrados, mas o snapshot " +
+        (snapshotState === "expired" ? "expirou" : "não foi legível") +
+        ", por isso não mostro saldo antigo. Pede um snapshot novo ao bot.";
+      req.hidden = !canSendData;
+    } else if (snapshotState === "ok") {
+      note.textContent = "Valores Mostrados, mas este snapshot não trouxe saldo/disponível. Pede um snapshot com valores ao bot para a margem, o valor da ordem e o risco aparecerem em USDT.";
+      req.hidden = !canSendData;
+    } else {
+      note.textContent = inTelegram
+        ? "Valores Mostrados, mas ainda sem snapshot do bot nesta abertura. Pede os valores ao bot para veres saldo, disponível e os cálculos em USDT."
+        : "Valores Mostrados, mas fora do Telegram não há snapshot do bot com saldo. Abre pelo /app dentro do @merencpe_BOT.";
+      req.hidden = !canSendData;
+    }
+  }
+  /* Calculadora de risco (lâmpada no topo): divide o % total para
+     arriscar por 1..N trades (N até 10) e mostra % e USDT por trade a
+     partir do saldo do snapshot. Só referência: não altera o limite
+     real de 3% de margem por operação nem o sendData. Ocultos mascara
+     saldo, disponível, PnL e USDT; as % são do utilizador e ficam. */
+  function renderRiskCalc(){
+    var acct = (snapshotState === "ok" && snapshot) ? snapshot.account : null;
+    var hasAcct = !!(acct && (acct.balance !== null || acct.equity !== null ||
+                              acct.available !== null));
+    var visible = !!showValues && hasAcct;
+    var base = accountBase();
+    function usdt(v){
+      return !showValues ? "•••••• USDT"
+        : (visible && v !== null) ? fmt(v, 2) + " USDT" : "— USDT";
+    }
+    $("risk-balance").textContent =
+      usdt(acct ? (acct.balance !== null ? acct.balance : acct.equity) : null);
+    $("risk-available").textContent = usdt(acct ? acct.available : null);
+    var pnl = null;
+    if (snapshotState === "ok" && snapshot) {
+      if (!snapshot.positions.length) pnl = 0;
+      else if (snapshot.positions.every(function(p){ return p.pnl !== null; }))
+        pnl = snapshot.positions.reduce(function(a, p){ return a + p.pnl; }, 0);
+    }
+    var pnlEl = $("risk-pnl");
+    pnlEl.textContent = (!showValues || !visible || pnl === null)
+      ? usdt(null) : fmtSigned(pnl, 2) + " USDT";
+    pnlEl.style.color = (visible && pnl !== null && pnl !== 0)
+      ? (pnl > 0 ? "#4ade80" : "#ff7a7e") : "";
+    var total = parseNum($("risk-total").value);
+    var tradesRaw = parseNum($("risk-trades").value);
+    var trades = isFinite(tradesRaw)
+      ? Math.min(10, Math.max(1, Math.round(tradesRaw))) : 5;
+    var rows = $("risk-rows");
+    rows.innerHTML = "";
+    if (!isFinite(total) || total <= 0) {
+      var bad = document.createElement("div");
+      bad.className = "riskrow";
+      bad.textContent = "Indica o % total para arriscar, por exemplo 10.";
+      rows.appendChild(bad);
+    } else {
+      for (var n = 1; n <= trades; n++) {
+        var perPct = total / n;
+        var row = document.createElement("div"); row.className = "riskrow";
+        var nEl = document.createElement("span"); nEl.className = "n";
+        nEl.textContent = n + (n === 1 ? " TRADE" : " TRADES") + " =";
+        var pctEl = document.createElement("span"); pctEl.className = "pct";
+        pctEl.textContent = fmt(perPct, 2) + "% por trade";
+        var eq = document.createElement("span"); eq.className = "each";
+        eq.textContent = "=";
+        var amt = document.createElement("span");
+        amt.className = "amt" + (visible && base ? "" : " masked");
+        amt.textContent = !showValues ? "•••••• USDT"
+          : (visible && base) ? fmt(base.value * perPct / 100, 2) + " USDT"
+          : "— USDT";
+        row.appendChild(nEl); row.appendChild(pctEl);
+        row.appendChild(eq); row.appendChild(amt);
+        if (n > 1) {
+          var each = document.createElement("span"); each.className = "each";
+          each.textContent = "cada trade";
+          row.appendChild(each);
+        }
+        if (perPct > MAX_BALANCE_PCT) {
+          var over = document.createElement("span"); over.className = "over";
+          over.textContent = "acima do limite de " + MAX_BALANCE_PCT + "%/operação";
+          row.appendChild(over);
+        }
+        rows.appendChild(row);
+      }
+    }
+    $("risk-note").textContent = !showValues
+      ? "Ocultos por omissão: com Valores Mostrados, o cálculo usa o saldo do snapshot do bot."
+      : visible
+        ? "A partir do " + (base ? base.label : "saldo") + " do snapshot do bot" +
+          (snapshot.issuedAt ? " das " + fmtClock(snapshot.issuedAt) : "") +
+          ". PnL não realizado = soma das posições abertas do snapshot."
+        : "Valores Mostrados, mas ainda sem saldo do snapshot nesta abertura: abre pelo /app dentro do @merencpe_BOT ou pede valores ao bot na pestana Trading.";
+  }
+  function setRiskCalc(open){
+    $("riskcalc").hidden = !open;
+    $("risk-lamp").setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) renderRiskCalc();
+  }
+  $("risk-lamp").addEventListener("click", function(){
+    setRiskCalc($("riskcalc").hidden);
+    if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.selectionChanged(); } catch(e){} }
+  });
+  $("risk-close").addEventListener("click", function(){ setRiskCalc(false); });
+  ["risk-total", "risk-trades"].forEach(function(id){
+    $(id).addEventListener("input", renderRiskCalc);
+    $(id).addEventListener("change", function(){
+      if (id === "risk-trades") {
+        var t = parseNum(this.value);
+        this.value = isFinite(t) ? String(Math.min(10, Math.max(1, Math.round(t)))) : "5";
+      } else {
+        var v = parseNum(this.value);
+        if (isFinite(v) && v > 100) this.value = "100";
+      }
+      renderRiskCalc();
+    });
+  });
+  $("acct-request").addEventListener("click", function(){
+    if (!canSendData) return;
+    sendToBot({ type: "rocky_trading_values", showValues: true },
+      this, "A pedir valores ao bot…");
+  });
   function fmtSigned(n, dec){
     return (n > 0 ? "+" : n < 0 ? "−" : "") + fmt(Math.abs(n), dec);
   }
@@ -951,7 +1330,7 @@
         (snapshot.readAt ? " (" + fmtClock(snapshot.readAt) + ")" : "") + ". Atualiza antes de gerires uma posição.");
     } else if (showValues && !snapshotHasValues()) {
       showSnapNotice(inTelegram
-        ? "Os valores vieram ocultos neste snapshot. Carrega em Atualizar posições no bot, ou alterna Valores, para pedires um snapshot com margem e PnL visíveis."
+        ? "Os valores vieram ocultos neste snapshot. Carrega em Atualizar posições no bot, ou alterna Valores, para pedires um snapshot com saldo, margem e PnL visíveis."
         : "Os valores vieram ocultos neste snapshot. Para os veres, abre esta Mini App pelo botão de teclado do /app dentro do @merencpe_BOT e escolhe Valores: Mostrados.");
     } else if (!canSendData) {
       showSnapNotice("Estás a ver o snapshot do bot. Para Fechar, BE, BE+ ou Fechar 50%, abre pelo botão de teclado do /app dentro do @merencpe_BOT: é esse caminho que entrega o pedido ao bot.");
@@ -996,7 +1375,7 @@
         "para abrires aqui os cartões das tuas posições reais — símbolo, PnL, direção e " +
         "alavancagem, margem, entrada, TP e SL — com os botões de gestão de cada posição:";
       posBtnSub.textContent = showValues
-        ? "Pede as posições ao bot com margem e PnL visíveis (saldo sempre oculto)"
+        ? "Pede as posições ao bot com saldo, margem e PnL visíveis"
         : "Pede as posições ao bot com valores ocultos";
     }
   }
@@ -1019,38 +1398,43 @@
     if (snapshotState === "ok") {
       $("values-state").textContent = showValues
         ? (snapshotHasValues()
-            ? "Visíveis nos cartões de Posições · Saldo sempre oculto"
-            : "Mostrados — a pedir snapshot com valores ao bot · Saldo sempre oculto")
-        : "Ocultos nos cartões de Posições (••••) · Saldo sempre oculto";
+            ? "Visíveis em Trading e nos cartões de Posições"
+            : "Mostrados — a pedir snapshot com valores ao bot")
+        : "Ocultos em Trading e nos cartões de Posições (••••••)";
       $("pos-values-hint").textContent = showValues
-        ? "Valores mostrados: margem e PnL visíveis nos cartões. O saldo fica sempre oculto (••••••)."
-        : "Valores ocultos: margem e PnL mascarados nos cartões. O saldo fica sempre oculto (••••••).";
+        ? "Valores mostrados: saldo, margem e PnL visíveis em Trading e nos cartões."
+        : "Valores ocultos por omissão: saldo, margem e PnL mascarados em toda a app (••••••).";
     } else if (!inTelegram) {
       $("values-state").textContent = (showValues ? "Mostrados" : "Ocultos") +
-        " — aplica-se ao pedido dentro do Telegram · Saldo sempre oculto";
+        " — aplica-se ao pedido dentro do Telegram";
       $("pos-values-hint").textContent = "A escolha " + (showValues ? "Mostrados" : "Ocultos") +
         " só é aplicada quando pedires as posições dentro do Telegram, pelo /app. " +
-        "Por /posicoes, o bot usa a omissão dele. O saldo fica sempre oculto (••••••).";
+        "Por /posicoes, o bot usa a omissão dele: ocultos.";
     } else {
       $("values-state").textContent = showValues
-        ? "Mostrados — viaja com o pedido de posições ao bot · Saldo sempre oculto"
-        : "Ocultos — viaja com o pedido de posições ao bot (••••) · Saldo sempre oculto";
+        ? "Mostrados — viaja com o pedido ao bot: saldo, margem e PnL visíveis"
+        : "Ocultos — viaja com o pedido ao bot (••••••)";
       $("pos-values-hint").textContent = showValues
-        ? "Valores mostrados: o pedido ao bot leva Mostrados e os cartões vêm com margem e PnL. O saldo fica sempre oculto (••••••)."
-        : "Valores ocultos: o pedido ao bot leva Ocultos e os cartões vêm com margem e PnL mascarados. O saldo fica sempre oculto (••••••).";
+        ? "Valores mostrados: o pedido ao bot leva Mostrados e o snapshot vem com saldo, margem e PnL."
+        : "Valores ocultos por omissão: o pedido ao bot leva Ocultos e saldo, margem e PnL vêm mascarados.";
     }
+    renderTradingValues();
+    renderRiskCalc();
     renderPositionsButton();
   }
   valuesToggle.addEventListener("click", function(){
-    /* Alterna já nos cartões do snapshot, sem ficar preso em Ocultos.
-       Se o snapshot veio mascarado (sem margem/PnL), pede um novo ao
-       bot com a escolha; o sendData fecha a Mini App e o bot responde
-       com o snapshot atualizado. Ocultar é sempre imediato e local. */
+    /* Alterna já em Trading e nos cartões, sem ficar preso em Ocultos.
+       Se o snapshot veio mascarado (sem margem/PnL) ou sem a conta
+       (saldo/equity/disponível para a Trading), pede um novo ao bot com
+       a escolha; o sendData fecha a Mini App e o bot responde com o
+       snapshot atualizado. Ocultar é sempre imediato e local. */
     showValues = !showValues;
     renderValues();
     if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.selectionChanged(); } catch(e){} }
-    if (showValues && snapshotState === "ok" && snapshot.positions.length &&
-        !snapshotHasValues() && canSendData) {
+    if (showValues && canSendData &&
+        ((snapshotState === "ok" && snapshot.positions.length && !snapshotHasValues()) ||
+         ((snapshotState === "ok" || snapshotState === "expired") &&
+          !snapshotHasAccountValues()))) {
       $("values-state").textContent = "A pedir valores ao bot…";
       sendToBot({ type: "rocky_trading_values", showValues: showValues }, valuesToggle, "A pedir…");
     }
