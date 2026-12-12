@@ -75,6 +75,24 @@
   .realacct b{color:#ff9a9d;letter-spacing:.05em;font-size:11.5px}
   .realacct span{color:#d8b8b8;overflow:hidden;text-overflow:ellipsis}
 
+  /* Estado da sessão no backend (só teste; execução continua no bot) */
+  .backendstate{margin-top:8px;display:flex;align-items:center;gap:7px;
+    background:rgba(245,184,61,.07);border:1px solid rgba(245,184,61,.35);
+    border-radius:999px;padding:5px 11px;font-size:11.5px;line-height:1.3;
+    white-space:nowrap;overflow:hidden}
+  .backendstate[hidden]{display:none}
+  .backendstate .dot{width:7px;height:7px;border-radius:50%;background:var(--amber);flex:none}
+  .backendstate b{color:#f7c948;letter-spacing:.05em;font-size:11.5px;flex:none}
+  .backendstate span:last-child{color:#e8dcc0;overflow:hidden;text-overflow:ellipsis}
+  .backendstate[data-state="ok"]{background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.4)}
+  .backendstate[data-state="ok"] .dot{background:var(--green)}
+  .backendstate[data-state="ok"] b{color:#4ade80}
+  .backendstate[data-state="ok"] span:last-child{color:#c9ecd6}
+  .backendstate[data-state="error"]{background:rgba(229,72,77,.08);border-color:rgba(229,72,77,.4)}
+  .backendstate[data-state="error"] .dot{background:var(--red)}
+  .backendstate[data-state="error"] b{color:#ff9a9d}
+  .backendstate[data-state="error"] span:last-child{color:#f0d4d4}
+
   .outside{margin-top:12px;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.5);
     border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;color:#cfe2fb}
   .outside b{color:#fff}
@@ -370,6 +388,11 @@
     <button type="button" class="infobtn sm" data-info="contareal" aria-haspopup="dialog" aria-label="Informação sobre a conta real">i</button>
   </div>
 
+  <div class="backendstate" id="backend-state" data-state="checking" role="status" aria-live="polite" hidden>
+    <span class="dot" aria-hidden="true"></span>
+    <b>BACKEND</b><span id="backend-state-text">a verificar sessão…</span>
+  </div>
+
   <div class="valuesbar">
     <div class="vlabel"><b>Valores</b> · saldo, margem e PnL <button type="button" class="infobtn sm" data-info="valores" aria-haspopup="dialog" aria-label="Informação sobre mostrar ou ocultar valores">i</button><span id="values-state">Ocultos por omissão (••••••)</span></div>
     <button type="button" class="switch" id="values-toggle" aria-pressed="false" aria-label="Ver saldo, margem e PnL">VER</button>
@@ -651,9 +674,10 @@
      na query (?snapshot=) e pode passá-lo também no hash ou no
      start_param. Qualquer sinal destes conta como "dentro do Telegram":
      nunca se diz "fora do Telegram" com um hash do Telegram presente.
-     O initData serve só para esta deteção e para ler o start_param;
-     nunca é enviado para fora nem guardado no dispositivo. A ponte com
-     o bot é o Telegram.WebApp.sendData, igual ao das ordens. */
+     O initData serve para esta deteção, para ler o start_param e para
+     validar a sessão no backend na nuvem (ver abaixo); nunca é
+     guardado no dispositivo. A ponte com o bot continua a ser o
+     Telegram.WebApp.sendData, igual ao das ordens. */
   function paramsFrom(str) {
     if (!str) return null;
     var s = String(str).replace(/^[#?]/, "");
@@ -714,6 +738,91 @@
       "Fecha e volta a abrir a Mini App pelo botão de teclado do <b>/app</b> dentro do <b>@merencpe_BOT</b>.";
     outside.hidden = false;
   }
+
+  /* ---------- Sessão no backend (teste, sem execução) ----------
+     Ao abrir dentro do Telegram, valida o initData no backend na
+     nuvem e mostra um estado pequeno. Não executa operações nem
+     altera o fluxo: ordens, posições e confirmações continuam
+     todos pelo bot (sendData). Fora do Telegram não se chama nada. */
+  (function checkBackendSession() {
+    if (!inTelegram) return;
+    var box = document.getElementById("backend-state");
+    var text = document.getElementById("backend-state-text");
+    if (!box || !text) return;
+    function setState(state, label) {
+      box.setAttribute("data-state", state);
+      text.textContent = label;
+      box.hidden = false;
+    }
+    setState("checking", "a verificar sessão…");
+    if (!initData) {
+      setState("error", "sem sessão do Telegram nesta abertura · continua pelo bot");
+      return;
+    }
+    if (!window.fetch) {
+      setState("error", "verificação não suportada aqui · continua pelo bot");
+      return;
+    }
+    var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 10000) : null;
+    function done() { if (timer) clearTimeout(timer); }
+    function detailOf(data) {
+      if (!data || typeof data !== "object") return "";
+      var raw = data.error || data.message || data.detail || data.code || "";
+      if (raw && typeof raw === "object") raw = raw.message || raw.code || "";
+      return String(raw || "").trim().slice(0, 60);
+    }
+    function ownerExplicitlyFalse(data) {
+      if (!data || typeof data !== "object") return false;
+      var scopes = [data, data.user, data.session, data.owner];
+      var keys = ["owner", "isOwner", "is_owner", "ownerConfirmed", "owner_confirmed"];
+      for (var i = 0; i < scopes.length; i++) {
+        var scope = scopes[i];
+        if (!scope || typeof scope !== "object") continue;
+        for (var j = 0; j < keys.length; j++)
+          if (scope[keys[j]] === false) return true;
+      }
+      return false;
+    }
+    fetch("https://rocky-trading-backend.pedromerencio.workers.dev/api/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({ initData: initData }),
+      credentials: "omit",
+      cache: "no-store",
+      referrerPolicy: "no-referrer",
+      signal: controller ? controller.signal : undefined
+    }).then(function (res) {
+      return res.text().then(function (raw) {
+        var data = null;
+        try { data = raw ? JSON.parse(raw) : null; } catch (e) { data = null; }
+        return { res: res, data: data };
+      });
+    }).then(function (out) {
+      done();
+      var res = out.res, data = out.data;
+      var rejected = !!(data && (data.ok === false || data.success === false ||
+        data.authenticated === false || data.authorized === false));
+      if (res.ok && !rejected) {
+        if (ownerExplicitlyFalse(data))
+          setState("error", "ligado · dono não confirmado · continua pelo bot");
+        else
+          setState("ok", "ligado · dono confirmado · sem execução");
+        return;
+      }
+      var detail = detailOf(data);
+      var base = (res.status === 401 || res.status === 403)
+        ? "respondeu · dono não confirmado (" + res.status + ")"
+        : "erro na verificação (" + res.status + ")";
+      setState("error", base + (detail ? ": " + detail : "") + " · continua pelo bot");
+    }).catch(function (err) {
+      done();
+      if (err && err.name === "AbortError")
+        setState("error", "sem resposta (tempo esgotado) · continua pelo bot");
+      else
+        setState("error", "sem ligação ao backend · continua pelo bot");
+    });
+  })();
 
   function $(id){ return document.getElementById(id); }
   var el = { symbol:$("symbol"), balancepct:$("balancepct"), leverage:$("leverage"),
@@ -977,7 +1086,8 @@
      O bot gera o URL do /app com ?snapshot=<base64url(JSON)> (também
      aceita JWT header.payload.assinatura e o parâmetro no hash).
      A assinatura é do bot e só o bot a valida: esta página não tem
-     segredos, não faz fetch nem guarda nada; a expiração aqui é só UX
+     segredos nem guarda nada (o único fetch é a validação de sessão
+     no backend, sem execução); a expiração aqui é só UX
      para não mostrar posições velhas como atuais. Cada ação volta ao
      bot por sendData e o bot revalida e pede confirmação antes de
      executar. Com Valores Mostrados o snapshot traz também a conta
@@ -2240,6 +2350,7 @@
       "<p><b>Só referência:</b> não altera os limites reais — margem máx. <b>3% do saldo por operação</b>, máx. 10 posições abertas, alavancagem até 10x. Linhas acima de 3% por trade continuam bloqueadas na app/bot.</p>" },
     seguranca: { title: "Segurança", body:
       "<p>Sem chaves nesta página: as posições vêm num snapshot gerado pelo bot e a gestão confirma-se sempre na conversa.</p>" +
+      "<p>Ao abrir no Telegram, a app valida a sessão no <b>backend na nuvem</b> e mostra o estado no topo — é só um teste de ligação, <b>sem executar operações</b>. Ordens e gestão continuam pelo bot.</p>" +
       "<p>Saldo oculto por omissão, só com <b>Valores Mostrados</b>.</p>" }
   };
   var infoReturnFocus = null;
