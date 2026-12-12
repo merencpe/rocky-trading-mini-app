@@ -206,6 +206,26 @@
   .act:active{transform:translateY(1px)}
   .act:disabled{opacity:.55;cursor:not-allowed;transform:none}
   .snapnote{color:var(--faint);font-size:12.5px;line-height:1.55;text-align:center;margin:2px 0 0}
+  /* Histórico: resultado total + ganhas/perdidas + operações fechadas */
+  .hist-summary{background:#060f1e;border:1px solid var(--line);border-radius:16px;
+    padding:16px 14px 14px;margin-bottom:12px;text-align:center}
+  .hist-total-label{font-size:11.5px;letter-spacing:.14em;font-weight:700;color:var(--muted)}
+  .hist-total{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;margin:4px 0 2px;line-height:1.15}
+  .hist-total.pos{color:#4ade80}.hist-total.neg{color:#ff7a7e}.hist-total.flat{color:var(--muted)}
+  .hist-total-sub{color:var(--muted);font-size:13px;line-height:1.5}
+  .hist-split{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;text-align:left}
+  .hist-cell{border-radius:12px;padding:11px 12px;border:1px solid var(--line)}
+  .hist-cell.win{background:rgba(34,197,94,.09);border-color:rgba(34,197,94,.4)}
+  .hist-cell.loss{background:rgba(229,72,77,.09);border-color:rgba(229,72,77,.4)}
+  .hist-cell .k{font-size:11px;letter-spacing:.1em;font-weight:700;text-transform:uppercase;color:var(--muted)}
+  .hist-cell .n{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:2px}
+  .hist-cell.win .n{color:#4ade80}.hist-cell.loss .n{color:#ff7a7e}
+  .hist-cell .amt{font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums;color:#c7d7ec;margin-top:1px}
+  .histcard{background:#060f1e;border:1px solid var(--line);border-radius:16px;padding:13px 14px 11px;margin-bottom:10px}
+  .histmeta-line{font-size:13.5px;color:var(--muted);line-height:1.55;margin-top:3px;font-variant-numeric:tabular-nums}
+  .histmeta-line .long{color:#4ade80;font-weight:800}
+  .histmeta-line .short{color:#ff7a7e;font-weight:800}
+  #hist-content[hidden],#hist-empty[hidden]{display:none}
   /* Fecho em massa: positivas (verde) / tudo (vermelho), sempre com confirmação */
   .bulk-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
   .bulk-actions[hidden]{display:none}
@@ -530,12 +550,41 @@
   <section class="panel" id="panel-historico" role="tabpanel" aria-labelledby="tab-historico" hidden>
     <div class="card">
       <div class="headrow"><h1>HISTÓRICO</h1><button type="button" class="infobtn" data-info="historico" aria-haspopup="dialog" aria-label="Informação sobre o histórico">i</button></div>
-      <div class="posstate">
-        <b>Histórico na conversa do bot.</b><br>
-        Posições fechadas e resumos ficam registados lá.
-        <a class="botbtn" href="https://t.me/merencpe_BOT" target="_blank" rel="noopener" style="text-align:center">
+      <div id="hist-content" hidden>
+        <p class="snapmeta" id="hist-meta"></p>
+        <div class="hist-summary" aria-label="Resumo das operações fechadas">
+          <div class="hist-total-label">RESULTADO TOTAL</div>
+          <div class="hist-total flat" id="hist-total">•••• $</div>
+          <div class="hist-total-sub" id="hist-total-sub"></div>
+          <div class="hist-split">
+            <div class="hist-cell win">
+              <div class="k">Ganhas</div>
+              <div class="n" id="hist-wins">0</div>
+              <div class="amt" id="hist-wins-amt">•••• $</div>
+            </div>
+            <div class="hist-cell loss">
+              <div class="k">Perdidas</div>
+              <div class="n" id="hist-losses">0</div>
+              <div class="amt" id="hist-losses-amt">•••• $</div>
+            </div>
+          </div>
+        </div>
+        <div id="history-list"></div>
+        <button type="button" class="primarybtn" id="btn-refresh-history" style="margin-top:6px">
+          Atualizar histórico no bot
+          <small>Fecha a Mini App e o bot responde com um snapshot novo</small>
+        </button>
+      </div>
+      <div class="posstate" id="hist-empty" style="padding-top:6px">
+        <b id="hist-empty-title">Histórico ainda não chegou a esta abertura.</b><br>
+        <span id="hist-empty-text">Abre pelo <b>/app</b> no <b>@merencpe_BOT</b>: as operações fechadas, o que ganhaste e o que perdeste aparecem aqui.</span>
+        <button type="button" class="primarybtn" id="btn-history" style="margin-top:16px" hidden>
+          Pedir histórico ao bot
+          <small id="btn-history-sub">Fecha a Mini App e o bot responde com um snapshot novo</small>
+        </button>
+        <a class="botbtn" id="hist-botlink" href="https://t.me/merencpe_BOT" target="_blank" rel="noopener" style="text-align:center">
           Abrir o @merencpe_BOT
-          <small>depois escreve /posicoes</small>
+          <small>depois escreve /app e abre a Mini App</small>
         </a>
       </div>
     </div>
@@ -937,8 +986,12 @@
      página mascara tudo outra vez.
      Formato: {showValues, issuedAt, expiresAt, balance, equity,
      available, positions:[{symbol, direction, leverage, margin,
-     entryPrice, markPrice, tp, sl, pnl, pnlPct}]} — tempos em epoch
-     (s ou ms) ou ISO. */
+     entryPrice, markPrice, tp, sl, pnl, pnlPct}],
+     history:[{symbol, direction, leverage, closedAt, entryPrice,
+     exitPrice, pnl, pnlPct}]} — tempos em epoch (s ou ms) ou ISO.
+     O histórico (operações fechadas) alimenta a pestana Histórico:
+     resultado total, ganhas/perdidas e PnL $/% por operação, com o $
+     mascarado em Valores Ocultos e o % sempre visível. */
   function b64urlDecode(s){
     s = s.replace(/-/g, "+").replace(/_/g, "/");
     while (s.length % 4) s += "=";
@@ -958,8 +1011,26 @@
     }
     return null;
   }
+  /* Histórico no snapshot: lista direta ou objeto {items:[...], ...}.
+     Devolve {items, summary} ou null se o snapshot não trouxer
+     histórico (bot antigo); lista vazia é histórico presente. */
+  function snapshotHistoryOf(obj){
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return null;
+    var keys = ["history","closedPositions","closedTrades","closed","historyItems","operacoesFechadas","fechadas"];
+    for (var i = 0; i < keys.length; i++) {
+      var v = obj[keys[i]];
+      if (Array.isArray(v)) return { items: v, summary: null };
+      if (v && typeof v === "object") {
+        var innerKeys = ["items","list","trades","positions","closedPositions","closed","history"];
+        for (var j = 0; j < innerKeys.length; j++)
+          if (Array.isArray(v[innerKeys[j]])) return { items: v[innerKeys[j]], summary: v };
+        return { items: [], summary: v };
+      }
+    }
+    return null;
+  }
   function parseSnapshotParam(raw){
-    if (!raw || typeof raw !== "string" || raw.length > 24000) return null;
+    if (!raw || typeof raw !== "string" || raw.length > 48000) return null;
     raw = raw.trim();
     /* Aceita todos os formatos do bot: JWT header.payload.assinatura,
        base64url/base64 do JSON, JSON direto, tudo isto também com
@@ -980,9 +1051,10 @@
           obj = JSON.parse(b64urlDecode(s));
       } catch (e) { obj = null; }
       if (!obj || typeof obj !== "object") continue;
-      if (!snapshotPositionsOf(obj)) {
+      if (!snapshotPositionsOf(obj) && !snapshotHistoryOf(obj)) {
         var inner = obj.data || obj.payload || obj.snapshot;
-        if (inner && typeof inner === "object" && snapshotPositionsOf(inner)) obj = inner;
+        if (inner && typeof inner === "object" &&
+            (snapshotPositionsOf(inner) || snapshotHistoryOf(inner))) obj = inner;
         else if (typeof inner === "string") {
           var nested = parseSnapshotParam(inner);
           if (nested) return nested;
@@ -1065,6 +1137,55 @@
     };
   }
 
+  function sanitizeHistoryItem(h){
+    if (!h || typeof h !== "object") return null;
+    var sym = String(pick(h, ["symbol","pair","coin","ticker"]) || "")
+      .toUpperCase().replace(/[\/\s-]/g, "");
+    if (!/^[A-Z0-9]{2,24}$/.test(sym)) return null;
+    if (sym.slice(-4) !== "USDT") sym += "USDT";
+    var dirRaw = String(pick(h, ["direction","side","positionSide"]) || "").toUpperCase();
+    var size = snapNum(pick(h, ["size","qty","quantity","amount"]));
+    var direction = (dirRaw === "SHORT" || dirRaw === "SELL") ? "SHORT"
+      : (dirRaw === "LONG" || dirRaw === "BUY") ? "LONG"
+      : (size !== null && size < 0) ? "SHORT"
+      : (size !== null && size > 0) ? "LONG" : null;
+    var margin = snapNum(pick(h, ["margin","margem","marginUsd","initialMargin"]));
+    var pnl = snapNum(pick(h, ["pnl","realizedPnl","realized_pnl","netPnl","closedPnl","pnlUsd","profit","lucro","resultado"]));
+    var pnlPct = snapNum(pick(h, ["pnlPct","pnl_pct","pnlPercent","pnlPercentage","roe","roi","returnPct","resultadoPct"]));
+    if (pnlPct === null && pnl !== null && margin !== null && margin !== 0)
+      pnlPct = pnl / margin * 100;
+    return {
+      symbol: sym, direction: direction,
+      leverage: snapNum(pick(h, ["leverage","lev","alavancagem"])),
+      margin: margin, pnl: pnl, pnlPct: pnlPct,
+      entry: snapNum(pick(h, ["entryPrice","entry_price","entry","entrada","avgEntryPrice","openPrice"])),
+      exit: snapNum(pick(h, ["exitPrice","exit_price","closePrice","close_price","closedPrice","saida","avgExitPrice"])),
+      closedAt: snapTime(pick(h, ["closedAt","closeTime","closed_at","exitTime","date","data","timestamp","ts","time","updatedAt"]))
+    };
+  }
+  /* Resumo pronto vindo do bot (opcional): só serve de reserva quando
+     a lista não traz PnL em $ para somar aqui. */
+  function parseHistorySummary(obj, histSummary){
+    var containers = [];
+    if (histSummary) containers.push(histSummary);
+    ["historySummary","summary","totals","resumo"].forEach(function(k){
+      if (obj && obj[k] && typeof obj[k] === "object") containers.push(obj[k]);
+    });
+    if (obj) containers.push(obj);
+    function find(keys){
+      for (var i = 0; i < containers.length; i++) {
+        var n = snapNum(pick(containers[i], keys));
+        if (n !== null) return n;
+      }
+      return null;
+    }
+    var total = find(["totalPnl","historyTotalPnl","realizedPnlTotal","totalResultado"]);
+    var wins = find(["wins","winCount","ganhas","winningTrades"]);
+    var losses = find(["losses","lossCount","perdidas","losingTrades"]);
+    if (total === null && wins === null && losses === null) return null;
+    return { total: total, wins: wins, losses: losses };
+  }
+
   /* O snapshot pode vir na query, no hash ou no start_param (incl. dentro
      do tgWebAppData/initData). Um start_param que não seja snapshot
      (ex.: "posicoes") é ignorado; um parâmetro snapshot ilegível conta
@@ -1085,12 +1206,24 @@
     if (!snapshotObj) snapshotState = "invalid";
     else {
       var rawPositions = snapshotPositionsOf(snapshotObj);
-      if (!rawPositions) snapshotState = "invalid";
+      var rawHistory = snapshotHistoryOf(snapshotObj);
+      if (!rawPositions && !rawHistory) snapshotState = "invalid";
       else {
         var positions = [];
-        rawPositions.slice(0, 20).forEach(function(p){
+        (rawPositions || []).slice(0, 20).forEach(function(p){
           var sp = sanitizePosition(p); if (sp) positions.push(sp);
         });
+        var history = null;
+        if (rawHistory) {
+          history = [];
+          rawHistory.items.slice(0, 50).forEach(function(h){
+            var sh = sanitizeHistoryItem(h); if (sh) history.push(sh);
+          });
+          /* Mais recentes primeiro quando há datas. */
+          history.sort(function(a, b){
+            return (b.closedAt || 0) - (a.closedAt || 0);
+          });
+        }
         snapshot = {
           showValues: truthyParam(pick(snapshotObj, ["showValues","valuesVisible","mostrarValores","sv"])),
           issuedAt: snapTime(pick(snapshotObj, ["issuedAt","iat","generatedAt","updatedAt","ts"])),
@@ -1098,7 +1231,9 @@
           readAt: snapTime(pick(snapshotObj, ["at","readAt","verifiedAt"])),
           stale: pick(snapshotObj, ["stale"]) === true,
           account: parseAccount(snapshotObj),
-          positions: positions
+          positions: positions,
+          history: history,
+          historySummary: parseHistorySummary(snapshotObj, rawHistory ? rawHistory.summary : null)
         };
         snapshotState = (snapshot.expiresAt && Date.now() > snapshot.expiresAt) ? "expired" : "ok";
       }
@@ -1114,9 +1249,13 @@
     : truthyParam(getParam(["showValues", "values", "valores", "mostrarValores"]));
 
   function snapshotHasValues(){
-    return !!(snapshot && snapshot.positions.some(function(p){
+    return !!(snapshot && (snapshot.positions.some(function(p){
       return p.margin !== null || p.pnl !== null;
-    }));
+    }) || (snapshot.history || []).some(function(h){ return h.pnl !== null; })));
+  }
+  function snapshotHistoryMasked(){
+    return !!(snapshot && snapshot.history && snapshot.history.length &&
+      snapshot.history.every(function(h){ return h.pnl === null; }));
   }
   function snapshotHasAccountValues(){
     return !!(snapshot && snapshot.account &&
@@ -1752,6 +1891,150 @@
     }
     snapshot.positions.forEach(function(pos){ list.appendChild(buildPositionCard(pos)); });
   }
+  /* ---------- Histórico: operações fechadas do snapshot ----------
+     Resumo (resultado total, ganhas/perdidas com o que se ganhou e
+     perdeu) + lista símbolo/direção/data/PnL, verde/vermelho.
+     Valores Ocultos mascara o PnL em $ (•••• $) e mantém o % visível,
+     igual aos cartões de Posições; VER mostra $ e %. */
+  function fmtHistDate(ms){
+    var months = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+    var d = new Date(ms);
+    var s = d.getDate() + " " + months[d.getMonth()];
+    if (d.getFullYear() !== new Date().getFullYear()) s += " " + d.getFullYear();
+    return s + " · " + fmtClock(ms);
+  }
+  function buildHistoryCard(h){
+    var card = document.createElement("div"); card.className = "histcard";
+    var head = document.createElement("div"); head.className = "poshead";
+    var sym = document.createElement("span"); sym.className = "possym";
+    sym.textContent = h.symbol.slice(0, -4);
+    var pnl = document.createElement("span");
+    var ref = h.pnlPct !== null ? h.pnlPct : h.pnl;
+    pnl.className = "pospnl " + (ref === null || ref === 0 ? "flat" : ref > 0 ? "pos" : "neg");
+    var amount = (showValues && h.pnl !== null) ? fmtSigned(h.pnl, 2) + " $" : "•••• $";
+    pnl.textContent = h.pnlPct !== null
+      ? amount + " / " + fmtSigned(h.pnlPct, 2) + "%" : amount;
+    head.appendChild(sym); head.appendChild(pnl); card.appendChild(head);
+
+    var meta = document.createElement("div"); meta.className = "histmeta-line";
+    if (h.direction) {
+      var dir = document.createElement("span");
+      dir.className = h.direction === "LONG" ? "long" : "short";
+      dir.textContent = h.direction +
+        (h.leverage !== null ? " " + fmt(h.leverage, h.leverage % 1 ? 1 : 0) + "X" : "");
+      meta.appendChild(dir);
+    } else {
+      meta.appendChild(document.createTextNode("Fechada"));
+    }
+    if (h.closedAt)
+      meta.appendChild(document.createTextNode(" · " + fmtHistDate(h.closedAt)));
+    card.appendChild(meta);
+
+    if (h.entry !== null || h.exit !== null) {
+      var prices = document.createElement("div"); prices.className = "histmeta-line";
+      prices.textContent =
+        (h.entry !== null ? "Entrada: " + fmtPrice(h.entry) + " $" : "") +
+        (h.entry !== null && h.exit !== null ? " · " : "") +
+        (h.exit !== null ? "Saída: " + fmtPrice(h.exit) + " $" : "");
+      card.appendChild(prices);
+    }
+    return card;
+  }
+  function renderHistory(){
+    var content = $("hist-content"), empty = $("hist-empty"), list = $("history-list");
+    var history = (snapshotState === "ok" && snapshot) ? snapshot.history : null;
+    if (!history || !history.length) {
+      content.hidden = true; empty.hidden = false; list.innerHTML = "";
+      var title = $("hist-empty-title"), text = $("hist-empty-text");
+      if (snapshotState === "ok" && history) {
+        title.textContent = "Ainda sem operações fechadas.";
+        text.innerHTML = "Quando fechares a primeira posição, o resultado aparece aqui: " +
+          "o que ganhaste, o que perdeste e o total.";
+      } else if (snapshotState === "ok") {
+        title.textContent = "Este snapshot ainda não traz o histórico.";
+        text.innerHTML = "Atualiza pelo bot para pedires um snapshot novo com as operações fechadas.";
+      } else if (snapshotState === "expired" || snapshotState === "invalid") {
+        title.textContent = snapshotState === "expired" ? "Snapshot expirado." : "Snapshot inválido.";
+        text.innerHTML = inTelegram
+          ? "Pede um snapshot novo ao bot para veres o histórico atual."
+          : "Abre esta Mini App pelo <b>/app</b> dentro do <b>@merencpe_BOT</b> para pedires um novo.";
+      } else if (inTelegram) {
+        title.textContent = "Histórico ainda não chegou a esta abertura.";
+        text.innerHTML = "Carrega no botão abaixo: o pedido vai ao <b>@merencpe_BOT</b> e o bot " +
+          "responde com um snapshot novo, com as operações fechadas.";
+      } else {
+        title.textContent = "Sem snapshot do bot, não há histórico para mostrar aqui.";
+        text.innerHTML = "Abre pelo <b>/app</b> no <b>@merencpe_BOT</b>: as operações fechadas, " +
+          "o que ganhaste e o que perdeste aparecem aqui.";
+      }
+      var btn = $("btn-history");
+      btn.hidden = !inTelegram;
+      if (btn.childNodes.length) btn.childNodes[0].textContent =
+        (snapshotState === "ok" ? "Atualizar histórico no bot" : "Pedir histórico ao bot") + "\n          ";
+      $("btn-history-sub").textContent = showValues
+        ? "Fecha a Mini App e o bot responde com um snapshot novo, com valores visíveis"
+        : "Fecha a Mini App e o bot responde com um snapshot novo, com valores ocultos";
+      $("hist-botlink").hidden = inTelegram;
+      return;
+    }
+
+    empty.hidden = true; content.hidden = false;
+    $("btn-refresh-history").hidden = !inTelegram;
+
+    var wins = 0, losses = 0, flat = 0;
+    var winSum = 0, lossSum = 0, total = 0, allPnl = true;
+    var winPnl = true, lossPnl = true;
+    history.forEach(function(h){
+      var ref = h.pnl !== null ? h.pnl : h.pnlPct;
+      if (h.pnl === null) allPnl = false; else total += h.pnl;
+      if (ref === null || ref === 0) flat++;
+      else if (ref > 0) { wins++; if (h.pnl === null) winPnl = false; else winSum += h.pnl; }
+      else { losses++; if (h.pnl === null) lossPnl = false; else lossSum += h.pnl; }
+    });
+    var summary = snapshot.historySummary;
+    var winsCount = (summary && summary.wins !== null) ? Math.round(summary.wins) : wins;
+    var lossesCount = (summary && summary.losses !== null) ? Math.round(summary.losses) : losses;
+    var totalOps = (summary && (summary.wins !== null || summary.losses !== null))
+      ? winsCount + lossesCount : history.length;
+    var totalValue = (summary && summary.total !== null) ? summary.total
+      : (allPnl ? total : null);
+
+    var meta = $("hist-meta"); meta.innerHTML = "";
+    var metaStrong = document.createElement("b");
+    metaStrong.textContent = totalOps === 1 ? "1 operação fechada" : totalOps + " operações fechadas";
+    meta.appendChild(metaStrong);
+    meta.appendChild(document.createTextNode(
+      (history.length < totalOps ? " · a mostrar as últimas " + history.length : "") +
+      (snapshot.issuedAt ? " · snapshot do bot das " + fmtClock(snapshot.issuedAt) : " · snapshot do bot")));
+
+    var totalEl = $("hist-total");
+    totalEl.className = "hist-total " +
+      (totalValue === null || totalValue === 0 ? "flat" : totalValue > 0 ? "pos" : "neg");
+    totalEl.textContent = !showValues ? "•••• $"
+      : (totalValue !== null ? fmtSigned(totalValue, 2) + " $" : "—");
+    var decided = winsCount + lossesCount;
+    $("hist-total-sub").textContent =
+      (decided > 0 ? fmt(winsCount / decided * 100, 0) + "% ganhas" : "sem ganhas nem perdidas") +
+      (flat > 0 && totalOps === history.length
+        ? " · " + flat + (flat === 1 ? " sem ganho/perda" : " sem ganho/perda") : "") +
+      (showValues && totalValue === null ? " · snapshot sem PnL em $" : "");
+    $("hist-wins").textContent = String(winsCount);
+    $("hist-losses").textContent = String(lossesCount);
+    $("hist-wins-amt").textContent = !showValues ? "•••• $"
+      : (wins === 0 ? fmtSigned(0, 2) + " $" : winPnl ? fmtSigned(winSum, 2) + " $" : "—");
+    $("hist-losses-amt").textContent = !showValues ? "•••• $"
+      : (losses === 0 ? fmtSigned(0, 2) + " $" : lossPnl ? fmtSigned(lossSum, 2) + " $" : "—");
+
+    list.innerHTML = "";
+    history.forEach(function(h){ list.appendChild(buildHistoryCard(h)); });
+  }
+  function requestHistory(btn){
+    if (!canSendData) return;
+    sendToBot({ type: "rocky_trading_positions", showValues: showValues },
+      btn, "A pedir um snapshot novo ao bot…");
+  }
+  $("btn-history").addEventListener("click", function(){ requestHistory(this); });
+  $("btn-refresh-history").addEventListener("click", function(){ requestHistory(this); });
   $("btn-refresh-positions").addEventListener("click", function(){
     if (!canSendData) {
       showSnapNotice("A ligação ao bot não carregou nesta abertura. Fecha e abre a Mini App pelo botão de teclado do /app dentro do @merencpe_BOT.");
@@ -1809,13 +2092,14 @@
       ? "Ocultar saldo, margem e PnL" : "Ver saldo, margem e PnL");
     if (snapshotState === "ok") {
       $("values-state").textContent = showValues
-        ? (snapshotHasValues()
-            ? "Visíveis em Trading e Posições"
+        ? ((snapshotHasValues() || snapshotHasAccountValues() ||
+            (!snapshot.positions.length && !(snapshot.history || []).length))
+            ? "Visíveis em Trading, Posições e Histórico"
             : "A pedir snapshot com valores…")
         : "Ocultos (••••••) · PnL % visível";
       $("pos-values-hint").textContent = showValues
-        ? "Valores mostrados: saldo, margem e PnL visíveis em Trading e nos cartões."
-        : "Valores ocultos por omissão: saldo, margem e PnL em $ mascarados (••••••); o PnL em % continua visível nos cartões.";
+        ? "Valores mostrados: saldo, margem e PnL visíveis em Trading, nos cartões e no Histórico."
+        : "Valores ocultos por omissão: saldo, margem e PnL em $ mascarados (••••••); o PnL em % continua visível nos cartões e no Histórico.";
     } else if (!inTelegram) {
       $("values-state").textContent = (showValues ? "Mostrados" : "Ocultos") +
         " — aplica-se dentro do Telegram";
@@ -1833,6 +2117,7 @@
     renderTradingValues();
     renderRiskCalc();
     renderPositionsButton();
+    renderHistory();
   }
   valuesToggle.addEventListener("click", function(){
     /* Alterna já em Trading e nos cartões, sem ficar preso em Ocultos.
@@ -1844,7 +2129,9 @@
     renderValues();
     if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.selectionChanged(); } catch(e){} }
     if (showValues && canSendData &&
-        ((snapshotState === "ok" && snapshot.positions.length && !snapshotHasValues()) ||
+        ((snapshotState === "ok" && snapshot.positions.length &&
+          !snapshot.positions.some(function(p){ return p.margin !== null || p.pnl !== null; })) ||
+         (snapshotState === "ok" && snapshotHistoryMasked()) ||
          ((snapshotState === "ok" || snapshotState === "expired") &&
           !snapshotHasAccountValues()))) {
       $("values-state").textContent = "A pedir valores ao bot…";
@@ -1864,11 +2151,15 @@
     tab.addEventListener("click", function(){ activateTab(tab); });
   });
   /* Com snapshot (ou pedido explícito de posições), abre logo em
-     Posições: os cartões aparecem sem toque extra. */
+     Posições: os cartões aparecem sem toque extra. Um pedido
+     explícito do Histórico ganha ao snapshot. */
+  var wantHistory = /hist/i.test(getParam(["tab", "separador"]) || "") ||
+    /hist/i.test(startParam || "");
   var wantPositions = snapshotState !== "none" ||
     /posi/i.test(getParam(["tab", "separador"]) || "") ||
     /posi/i.test(startParam || "");
-  if (wantPositions) activateTab($("tab-posicoes"));
+  if (wantHistory) activateTab($("tab-historico"));
+  else if (wantPositions) activateTab($("tab-posicoes"));
   /* Se o hash do Telegram/snapshot só aparecer depois do carregamento
      (moldura que o injeta tarde), recarrega uma vez para o ler. */
   window.addEventListener("hashchange", function(){
@@ -1897,8 +2188,8 @@
       "<p><b>Dinheiro real.</b> Nada executa sem veres o resumo e confirmares no bot.</p>" +
       "<p>Saldo oculto por omissão — só aparece com <b>Valores Mostrados</b>.</p>" },
     valores: { title: "Valores: Ocultos / Mostrados", body:
-      "<p><b>Ocultos</b> (omissão): saldo, margem e PnL em $ mascarados (••••••) em toda a app. O <b>PnL em %</b> continua visível nos cartões de Posições (ex.: •••• $ / −41,78%).</p>" +
-      "<p><b>Mostrados</b>: valores visíveis em Trading e nos cartões de Posições, com PnL em $ e %, a partir do snapshot do bot. A tua escolha viaja sempre no pedido ao bot.</p>" +
+      "<p><b>Ocultos</b> (omissão): saldo, margem e PnL em $ mascarados (••••••) em toda a app. O <b>PnL em %</b> continua visível nos cartões de Posições e no Histórico (ex.: •••• $ / −41,78%).</p>" +
+      "<p><b>Mostrados</b>: valores visíveis em Trading, nos cartões de Posições e no Histórico, com PnL em $ e %, a partir do snapshot do bot. A tua escolha viaja sempre no pedido ao bot.</p>" +
       "<p>Se o snapshot veio mascarado ou sem a conta, ao ligares Mostrados a app pede um snapshot novo ao bot.</p>" },
     limites: { title: "Limites da nova operação", body:
       "<ul><li>Margem até <b>3% do saldo</b> por operação</li>" +
@@ -1941,8 +2232,9 @@
       "<p><b>Fechar todas positivas</b> (verde) fecha só as posições com PnL positivo; <b>Fechar tudo</b> (vermelho) fecha positivas e negativas. Os dois pedem sempre a confirmação adicional <b>“Tem a certeza de que queres fechar…?”</b>, com os símbolos afetados e o PnL % de cada um, antes de o pedido ir ao bot.</p>" +
       "<p>Máx. <b>10 posições abertas</b>. Atualizar pede um snapshot novo ao bot.</p>" },
     historico: { title: "Histórico", body:
-      "<p>Esta página não lê dados da tua conta: as posições abertas vêm no snapshot que o bot gera ao enviares <b>/app</b> no @merencpe_BOT.</p>" +
-      "<p>As fechadas e os resumos de cada operação ficam registados na conversa do bot. Escreve <b>/posicoes</b> para as veres.</p>" },
+      "<p>As operações fechadas vêm no <b>snapshot que o bot gera</b> ao enviares <b>/app</b> no @merencpe_BOT: resultado total, quantas ganhaste e perdeste (e quanto), e cada operação com símbolo, direção, data e PnL.</p>" +
+      "<p><b>Verde</b> = ganho, <b>vermelho</b> = perda. Com Valores Ocultos o PnL em $ fica mascarado (•••• $) e o <b>PnL em %</b> continua visível; com <b>VER</b> aparecem os dois.</p>" +
+      "<p>Atualizar pede um snapshot novo ao bot.</p>" },
     calculadora: { title: "Calculadora de risco", body:
       "<p>Divide o <b>% total para arriscar</b> por 1 até N trades (máx. 10) e mostra % e USDT por trade, a partir do saldo do snapshot do bot. PnL não realizado = soma das posições abertas do snapshot.</p>" +
       "<p><b>Só referência:</b> não altera os limites reais — margem máx. <b>3% do saldo por operação</b>, máx. 10 posições abertas, alavancagem até 10x. Linhas acima de 3% por trade continuam bloqueadas na app/bot.</p>" },
