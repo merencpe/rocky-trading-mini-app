@@ -202,7 +202,7 @@
   .act.close{background:linear-gradient(180deg,#f0565b,var(--red-d))}
   .act.be{background:linear-gradient(180deg,#f7c948,#d99a16);color:#231a02}
   .act.beplus{background:linear-gradient(180deg,#1f9d63,#157347)}
-  .act.close50{background:transparent;border:1.5px solid #1f9d63;color:#4ade80}
+  .act.closepct{background:transparent;border:1.5px solid #1f9d63;color:#4ade80}
   .act:active{transform:translateY(1px)}
   .act:disabled{opacity:.55;cursor:not-allowed;transform:none}
   .snapnote{color:var(--faint);font-size:12.5px;line-height:1.55;text-align:center;margin:2px 0 0}
@@ -242,8 +242,26 @@
   .sheet-confirm.close{background:linear-gradient(180deg,#f0565b,var(--red-d))}
   .sheet-confirm.be{background:linear-gradient(180deg,#f7c948,#d99a16);color:#231a02}
   .sheet-confirm.beplus{background:linear-gradient(180deg,#1f9d63,#157347)}
-  .sheet-confirm.close50{background:transparent;border:1.5px solid #1f9d63;color:#4ade80}
+  .sheet-confirm.closepct{background:transparent;border:1.5px solid #1f9d63;color:#4ade80}
   .sheet-confirm:disabled{opacity:.55;cursor:not-allowed}
+  /* Fechar % editável: campo em branco + atalhos, dentro da folha */
+  .pct-editor{margin:0 0 14px;background:#060f1e;border:1px solid rgba(31,157,99,.55);
+    border-radius:14px;padding:14px}
+  .pct-editor[hidden]{display:none}
+  .pct-editor label{display:block;font-size:11.5px;letter-spacing:.07em;font-weight:700;
+    color:#c7d7ec;text-transform:uppercase;margin-bottom:8px}
+  .pct-editor label small{display:block;letter-spacing:.02em;text-transform:none;
+    color:var(--faint);font-weight:500;font-size:12px;margin-top:3px;line-height:1.45}
+  .pct-field{position:relative}
+  .pct-field input{min-height:60px;font-size:26px;font-weight:800;text-align:center;
+    padding:12px 52px 12px 14px;border-color:#1f9d63}
+  .pct-field input:focus{border-color:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.25)}
+  .pct-field .unit{right:18px;font-size:20px;color:#4ade80}
+  .pct-chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+  .pct-chips .chip{min-height:46px;font-size:16px;padding:10px 4px}
+  .pct-chips .chip.on{background:#157347;color:#fff;border-color:#22c55e}
+  .pct-err{margin:10px 0 0;color:#ff9a9d;font-size:13.5px;line-height:1.45}
+  .pct-err[hidden]{display:none}
   .sheet-cancel:active,.sheet-confirm:active{transform:translateY(1px)}
   /* Botão de informação (i): explicações atrás de um toque */
   .infobtn{appearance:none;flex:none;width:26px;height:26px;border-radius:50%;
@@ -492,7 +510,7 @@
         <b id="pos-empty-title">Sem snapshot do bot, não há posições para mostrar aqui.</b><br>
         <span id="pos-explain">Abre pelo <b>/app</b> no <b>@merencpe_BOT</b> para veres os cartões aqui. Botões de gestão:</span>
         <div class="managechips" aria-label="Botões de gestão no bot">
-          <span>Fechar</span><span>BE</span><span>BE+</span><span>Fechar 50%</span><span>Fechar todas positivas</span><span>Fechar tudo</span>
+          <span>Fechar</span><span>BE</span><span>BE+</span><span>Fechar %</span><span>Fechar todas positivas</span><span>Fechar tudo</span>
         </div>
         Nada executa logo: confirmação primeiro.
       </div>
@@ -527,6 +545,23 @@
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
       <h2 id="sheet-title">Confirmar</h2>
       <p class="sheet-sub" id="sheet-sub"></p>
+      <div class="pct-editor" id="pct-editor" hidden>
+        <label for="close-pct">Percentagem a fechar
+          <small>Escreve o valor conforme o mercado — por exemplo 20. Entre 1% e 99%; para fechar tudo usa o botão Fechar.</small>
+        </label>
+        <div class="pct-field">
+          <input id="close-pct" placeholder="Ex.: 20" inputmode="decimal" autocomplete="off"
+                 aria-describedby="pct-error" aria-label="Percentagem da posição a fechar, de 1 a 99" />
+          <span class="unit" aria-hidden="true">%</span>
+        </div>
+        <div class="pct-chips" id="pct-chips" aria-label="Percentagens rápidas para fechar">
+          <button type="button" class="chip" data-pct="20">20%</button>
+          <button type="button" class="chip" data-pct="25">25%</button>
+          <button type="button" class="chip" data-pct="50">50%</button>
+          <button type="button" class="chip" data-pct="75">75%</button>
+        </div>
+        <p class="pct-err" id="pct-error" role="alert" hidden></p>
+      </div>
       <dl id="sheet-rows"></dl>
       <p class="sheet-note" id="sheet-note"></p>
       <div class="sheet-actions">
@@ -1343,7 +1378,7 @@
     other.hidden = true; other.textContent = "";
     n.textContent = text; n.hidden = !text;
   }
-  /* Confirmação dentro da app: tocar em Fechar/BE/BE+/Fechar 50% NÃO
+  /* Confirmação dentro da app: tocar em Fechar/BE/BE+/Fechar % NÃO
      sai logo para o bot. Abre esta folha com o resumo da ação; Cancelar
      fica na app. Só o Confirmar envia o sendData — e é esse envio que
      fecha a Mini App (limitação do Telegram), por isso a confirmação
@@ -1356,8 +1391,8 @@
                 sub: "Move o Stop Loss para o preço de entrada (break-even)." },
     be_plus:  { label: "Mover SL para BE+",   verb: "Mover SL para BE+", cls: "beplus",
                 sub: "Move o Stop Loss para ligeiramente a teu favor além da entrada, para cobrir taxas." },
-    close_50: { label: "Fechar 50%",          verb: "Fechar 50%", cls: "close50",
-                sub: "Fecha metade da posição ao preço de mercado; a outra metade fica aberta." }
+    close_pct: { label: "Fechar %",            verb: "Fechar %", cls: "closepct",
+                sub: "Fecha a percentagem que escolheres ao preço de mercado; o resto fica aberto com o TP/SL atuais." }
   };
   function sheetRow(rows, label, value, cls){
     var line = document.createElement("div"); line.className = "srow";
@@ -1365,12 +1400,70 @@
     var dd = document.createElement("dd"); dd.textContent = value;
     if (cls) dd.className = cls;
     line.appendChild(dt); line.appendChild(dd); rows.appendChild(line);
+    return dd;
   }
   function priceOrDash(v){ return v !== null ? fmtPrice(v) + " $" : "-"; }
+  function fmtPctValue(n){
+    return n.toLocaleString("pt-PT", {minimumFractionDigits:0, maximumFractionDigits:2});
+  }
+  /* Fechar % editável: campo em branco ao abrir; atalhos 20/25/50/75
+     ou valor escrito (1–99). Título, linha "Depois" e botão Confirmar
+     mostram sempre a percentagem escolhida; Confirmar só ativa com
+     valor válido (e ligação ao bot). */
+  function updateClosePctUI(){
+    if (!pendingAction || pendingAction.action !== "close_pct") return null;
+    var input = $("close-pct"), raw = input.value.trim();
+    var value = raw === "" ? NaN : parseNum(raw);
+    var valid = isFinite(value) && value >= 1 && value <= 99;
+    pendingAction.closePct = valid ? value : null;
+    var err = $("pct-error");
+    if (raw === "" || valid) { err.hidden = true; err.textContent = ""; input.classList.remove("invalid"); }
+    else {
+      err.textContent = "Indica uma percentagem entre 1% e 99% — por exemplo 20. Para fechar a posição toda, usa o botão Fechar.";
+      err.hidden = false; input.classList.add("invalid");
+    }
+    Array.prototype.forEach.call($("pct-chips").children, function(c){
+      c.classList.toggle("on", valid && parseFloat(c.getAttribute("data-pct")) === value);
+    });
+    var coin = pendingAction.pos.symbol.slice(0, -4);
+    $("sheet-title").textContent = valid
+      ? "Fechar " + fmtPctValue(value) + "% · " + coin
+      : "Fechar % · " + coin;
+    if (pendingAction.afterCell)
+      pendingAction.afterCell.textContent = valid
+        ? fmtPctValue(value) + "% fechado · " + fmtPctValue(100 - value) + "% fica com o TP/SL atuais"
+        : "Escolhe a percentagem acima";
+    var confirmBtn = $("sheet-confirm");
+    if (!canSendData) {
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = "Abre pelo /app no bot para enviar";
+    } else if (valid) {
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = "Confirmar: Fechar " + fmtPctValue(value) + "%";
+    } else {
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = "Escolhe a percentagem (1–99%)";
+    }
+    return valid ? value : null;
+  }
+  $("close-pct").addEventListener("input", updateClosePctUI);
+  Array.prototype.forEach.call($("pct-chips").children, function(c){
+    c.addEventListener("click", function(){
+      $("close-pct").value = c.getAttribute("data-pct");
+      updateClosePctUI();
+      if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.selectionChanged(); } catch(e){} }
+    });
+  });
   function openActionSheet(pos, action, btn){
     var info = ACTION_INFO[action]; if (!info) return;
-    pendingAction = { pos: pos, action: action };
+    pendingAction = { pos: pos, action: action, closePct: null, afterCell: null };
     sheetReturnFocus = btn || null;
+    /* Campo sempre em branco ao abrir Fechar %: o valor é escolhido
+       no momento, conforme o mercado. */
+    $("pct-editor").hidden = action !== "close_pct";
+    $("close-pct").value = "";
+    $("close-pct").classList.remove("invalid");
+    $("pct-error").hidden = true; $("pct-error").textContent = "";
     $("sheet-title").textContent = info.label + " · " + pos.symbol.slice(0, -4);
     $("sheet-sub").textContent = info.sub;
     var rows = $("sheet-rows"); rows.innerHTML = "";
@@ -1395,8 +1488,8 @@
           ? (pos.direction === "LONG" ? "acima" : "abaixo") + " de " + fmtPrice(pos.entry) +
             " $ (entrada + margem; o bot calcula o valor exato)"
           : "entrada + margem (o bot calcula o valor exato)");
-    else if (action === "close_50")
-      sheetRow(rows, "Depois", "50% fechado · 50% fica com o TP/SL atuais");
+    else if (action === "close_pct")
+      pendingAction.afterCell = sheetRow(rows, "Depois", "Escolhe a percentagem acima");
     else
       sheetRow(rows, "Depois", "Posição fechada por completo");
     var confirmBtn = $("sheet-confirm");
@@ -1414,9 +1507,11 @@
         "não pode ser enviado daqui. Fecha e abre a Mini App pelo botão de teclado do /app " +
         "dentro do @merencpe_BOT. Cancelar fica na app.";
     }
+    if (action === "close_pct") updateClosePctUI();
     $("action-sheet").hidden = false;
     document.body.style.overflow = "hidden";
-    $("sheet-cancel").focus();
+    if (action === "close_pct") $("close-pct").focus();
+    else $("sheet-cancel").focus();
     if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.impactOccurred("light"); } catch(e){} }
   }
   function closeActionSheet(){
@@ -1434,6 +1529,10 @@
   });
   $("sheet-confirm").addEventListener("click", function(){
     if (!pendingAction || !canSendData) return;
+    if (pendingAction.action === "close_pct" && updateClosePctUI() === null) {
+      $("close-pct").focus();
+      return;
+    }
     /* Só aqui sai da app: o sendData fecha a Mini App e o bot cria a
        proposta, que só executa depois da confirmação na conversa.
        Fecho em massa envia só o âmbito; o bot revalida quais são as
@@ -1441,7 +1540,8 @@
     var payload = pendingAction.bulk
       ? { type: "rocky_trading_close_all", scope: pendingAction.scope }
       : { type: "rocky_trading_position_action",
-          symbol: pendingAction.pos.symbol, action: pendingAction.action };
+          symbol: pendingAction.pos.symbol, action: pendingAction.action,
+          closePct: pendingAction.action === "close_pct" ? pendingAction.closePct : undefined };
     var sent = sendToBot(payload, this, "A enviar ao bot…");
     if (!sent) return;
     /* Se a app não fechar (ponte não repassada), sendToBot repõe o
@@ -1502,6 +1602,7 @@
     var isPos = scope === "positive";
     pendingAction = { bulk: true, scope: scope, positions: list };
     sheetReturnFocus = btn || null;
+    $("pct-editor").hidden = true;
     $("sheet-title").textContent = isPos ? "Fechar todas positivas" : "Fechar tudo";
     $("sheet-sub").textContent = isPos
       ? "Tem a certeza de que queres fechar " +
@@ -1584,7 +1685,7 @@
 
     var actions = document.createElement("div"); actions.className = "posactions";
     [["Fechar","close","close"], ["BE","be","be"], ["BE+","be_plus","beplus"],
-     ["Fechar 50%","close_50","close50"]].forEach(function(a){
+     ["Fechar %","close_pct","closepct"]].forEach(function(a){
       var b = document.createElement("button");
       b.type = "button"; b.className = "act " + a[2]; b.textContent = a[0];
       b.setAttribute("aria-label", a[0] + " " + pos.symbol);
@@ -1645,7 +1746,7 @@
         ? "Os valores vieram ocultos neste snapshot. Carrega em Atualizar posições no bot, ou alterna Valores, para pedires um snapshot com saldo, margem e PnL visíveis."
         : "Os valores vieram ocultos neste snapshot. Para os veres, abre esta Mini App pelo botão de teclado do /app dentro do @merencpe_BOT e ativa os Valores.");
     } else if (!canSendData) {
-      showSnapNotice("Estás a ver o snapshot do bot. Para Fechar, BE, BE+ ou Fechar 50%, abre pelo botão de teclado do /app dentro do @merencpe_BOT: é esse caminho que entrega o pedido ao bot.");
+      showSnapNotice("Estás a ver o snapshot do bot. Para Fechar, BE, BE+ ou Fechar %, abre pelo botão de teclado do /app dentro do @merencpe_BOT: é esse caminho que entrega o pedido ao bot.");
     } else {
       showSnapNotice("");
     }
@@ -1836,7 +1937,7 @@
       "<p>Ao enviares, o bot mostra o resumo final e a operação só executa depois da tua confirmação lá.</p>" },
     posicoes: { title: "Posições reais · Apex", body:
       "<p>Os cartões vêm num <b>snapshot assinado gerado pelo bot</b> ao enviares <b>/app</b> no @merencpe_BOT: símbolo, PnL, direção e alavancagem, margem, entrada, atual, TP e SL.</p>" +
-      "<p><b>Fechar, BE, BE+ e Fechar 50%</b> abrem a confirmação aqui na app. Só ao confirmares é que o pedido vai ao bot, onde dás a confirmação final — nada executa logo.</p>" +
+      "<p><b>Fechar, BE, BE+ e Fechar %</b> abrem a confirmação aqui na app. Em <b>Fechar %</b> o campo vem em branco: escreves a percentagem conforme o mercado (por exemplo 20, entre 1% e 99%) ou usas os atalhos 20/25/50/75. Só ao confirmares é que o pedido vai ao bot, onde dás a confirmação final — nada executa logo.</p>" +
       "<p><b>Fechar todas positivas</b> (verde) fecha só as posições com PnL positivo; <b>Fechar tudo</b> (vermelho) fecha positivas e negativas. Os dois pedem sempre a confirmação adicional <b>“Tem a certeza de que queres fechar…?”</b>, com os símbolos afetados e o PnL % de cada um, antes de o pedido ir ao bot.</p>" +
       "<p>Máx. <b>10 posições abertas</b>. Atualizar pede um snapshot novo ao bot.</p>" },
     historico: { title: "Histórico", body:
