@@ -68,11 +68,12 @@
        padding:11px 4px;border-radius:10px;cursor:pointer;min-height:44px}
   .tab[aria-selected="true"]{background:linear-gradient(180deg,#1c3d6b,#16325c);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
 
-  .realacct{margin-top:12px;display:flex;align-items:center;gap:10px;background:rgba(229,72,77,.1);
-    border:1px solid rgba(229,72,77,.5);border-radius:12px;padding:10px 12px}
-  .realacct .dot{width:9px;height:9px;border-radius:50%;background:var(--red);flex:none;box-shadow:0 0 0 4px rgba(229,72,77,.18)}
-  .realacct b{color:#ff9a9d;letter-spacing:.06em;font-size:13px}
-  .realacct span{color:#f3d9d9;font-size:13px;line-height:1.35}
+  .realacct{margin-top:8px;display:flex;align-items:center;gap:7px;background:rgba(229,72,77,.08);
+    border:1px solid rgba(229,72,77,.35);border-radius:999px;padding:5px 11px;
+    font-size:11.5px;line-height:1.3;white-space:nowrap;overflow:hidden}
+  .realacct .dot{width:7px;height:7px;border-radius:50%;background:var(--red);flex:none}
+  .realacct b{color:#ff9a9d;letter-spacing:.05em;font-size:11.5px}
+  .realacct span{color:#d8b8b8;overflow:hidden;text-overflow:ellipsis}
 
   .outside{margin-top:12px;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.5);
     border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;color:#cfe2fb}
@@ -160,12 +161,13 @@
   .botbtn small{display:block;font-weight:500;font-size:13px;color:#cfe2fb;margin-top:3px}
   .botbtn[hidden],.primarybtn[hidden]{display:none}
   /* Interruptor global mostrar/ocultar valores (toda a app; saldo oculto por omissão) */
-  .valuesbar{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;
-    background:#060f1e;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
-  .valuesbar .vlabel{font-size:13px;color:var(--muted);line-height:1.4}
+  .valuesbar{margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+    background:#060f1e;border:1px solid var(--line);border-radius:12px;padding:7px 10px 7px 12px}
+  .valuesbar .vlabel{font-size:12.5px;color:var(--muted);line-height:1.35}
+  .valuesbar .vlabel #values-state{display:block;font-size:11px;color:var(--faint)}
   .valuesbar .vlabel b{color:var(--text)}
   .switch{appearance:none;border:1px solid var(--line2);background:#0a1c34;color:#b9cfe8;font:inherit;
-    font-size:13px;font-weight:800;padding:10px 14px;border-radius:999px;cursor:pointer;min-height:42px;flex:none}
+    font-size:13px;font-weight:800;padding:8px 14px;border-radius:999px;cursor:pointer;min-height:38px;flex:none}
   .switch[aria-pressed="true"]{background:#1c3d6b;color:#fff;border-color:var(--blue)}
 
   .posstate{color:var(--muted);font-size:14.5px;line-height:1.6;text-align:center;padding:22px 8px}
@@ -205,6 +207,32 @@
   .act:active{transform:translateY(1px)}
   .act:disabled{opacity:.55;cursor:not-allowed;transform:none}
   .snapnote{color:var(--faint);font-size:12.5px;line-height:1.55;text-align:center;margin:2px 0 0}
+  /* Confirmação de ação de posição dentro da app (bottom sheet) */
+  .sheet-overlay{position:fixed;inset:0;background:rgba(2,6,14,.72);z-index:60;
+    display:flex;align-items:flex-end;justify-content:center;padding:0}
+  .sheet-overlay[hidden]{display:none}
+  .sheet{width:100%;max-width:520px;background:linear-gradient(180deg,#10264a,#0b1a30);
+    border:1px solid var(--line2);border-bottom:0;border-radius:20px 20px 0 0;
+    padding:18px 16px calc(16px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    box-shadow:0 -18px 50px rgba(0,0,0,.6);max-height:92dvh;overflow-y:auto}
+  @media (min-width:560px){.sheet-overlay{align-items:center;padding:20px}
+    .sheet{border-radius:20px;border-bottom:1px solid var(--line2)}}
+  .sheet h2{margin:0 0 2px;font-size:20px;font-weight:800}
+  .sheet .sheet-sub{margin:0 0 12px;color:var(--muted);font-size:13.5px;line-height:1.5}
+  .sheet .srow{font-size:14.5px;padding:9px 2px}
+  .sheet-note{margin:12px 0 0;background:rgba(245,184,61,.09);border:1px solid rgba(245,184,61,.4);
+    border-radius:10px;padding:9px 11px;color:#f7e3b0;font-size:12.5px;line-height:1.5}
+  .sheet-actions{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:14px}
+  .sheet-cancel{appearance:none;background:transparent;border:1px solid var(--line2);border-radius:13px;
+    color:#c7d7ec;font:inherit;font-size:15.5px;font-weight:700;padding:15px 8px;cursor:pointer;min-height:54px}
+  .sheet-confirm{appearance:none;border:0;border-radius:13px;color:#fff;font:inherit;font-size:15.5px;
+    font-weight:800;padding:15px 8px;cursor:pointer;min-height:54px}
+  .sheet-confirm.close{background:linear-gradient(180deg,#f0565b,var(--red-d))}
+  .sheet-confirm.be{background:linear-gradient(180deg,#f7c948,#d99a16);color:#231a02}
+  .sheet-confirm.beplus{background:linear-gradient(180deg,#1f9d63,#157347)}
+  .sheet-confirm.close50{background:transparent;border:1.5px solid #1f9d63;color:#4ade80}
+  .sheet-confirm:disabled{opacity:.55;cursor:not-allowed}
+  .sheet-cancel:active,.sheet-confirm:active{transform:translateY(1px)}
   footer{margin-top:16px;text-align:center;color:var(--faint);font-size:12px;line-height:1.6;padding:0 8px}
 </style>
 </head>
@@ -251,13 +279,13 @@
     <p class="riskwarn"><b>Só referência:</b> esta calculadora não altera os limites reais — margem máx. <b>3% do saldo por operação</b>, máx. 10 posições abertas, alavancagem até 10x. Linhas acima de 3% por trade continuam bloqueadas na app/bot.</p>
   </section>
 
-  <div class="realacct" role="note">
+  <div class="realacct" role="note" title="Dinheiro real. Nada executa sem veres o resumo e confirmares no bot.">
     <span class="dot" aria-hidden="true"></span>
-    <div><b>CONTA REAL · APEX</b><br><span>Dinheiro real. Nada executa sem veres o resumo e confirmares no bot. Saldo oculto por omissão — só aparece com Valores Mostrados.</span></div>
+    <b>CONTA REAL · APEX</b><span>· confirma sempre no bot</span>
   </div>
 
   <div class="valuesbar">
-    <div class="vlabel"><b>Valores</b> · saldo, margem e PnL em toda a app<br><span id="values-state">Ocultos por omissão (••••••) · só aparecem com Mostrados</span></div>
+    <div class="vlabel"><b>Valores</b> · saldo, margem e PnL<span id="values-state">Ocultos por omissão (••••••)</span></div>
     <button type="button" class="switch" id="values-toggle" aria-pressed="false" aria-label="Mostrar ou ocultar saldo, margem e PnL">Ocultos</button>
   </div>
 
@@ -400,7 +428,7 @@
         <p class="snapmeta" id="snap-meta"></p>
         <div class="snapnotice" id="snap-notice" hidden></div>
         <div id="positions-list"></div>
-        <p class="snapnote" id="snap-actions-note">Fechar, BE, BE+ e Fechar 50% pedem ao bot: nada executa sem veres o resumo e confirmares na conversa.</p>
+        <p class="snapnote" id="snap-actions-note">Fechar, BE, BE+ e Fechar 50% abrem a confirmação aqui na app. Só ao confirmares é que o pedido vai ao bot, onde dás a confirmação final.</p>
         <button type="button" class="primarybtn" id="btn-refresh-positions" style="margin-top:14px">
           Atualizar posições no bot
           <small>Fecha a Mini App e o bot responde com um snapshot novo</small>
@@ -446,6 +474,19 @@
       </div>
     </div>
   </section>
+
+  <div class="sheet-overlay" id="action-sheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <h2 id="sheet-title">Confirmar</h2>
+      <p class="sheet-sub" id="sheet-sub"></p>
+      <dl id="sheet-rows"></dl>
+      <p class="sheet-note" id="sheet-note"></p>
+      <div class="sheet-actions">
+        <button type="button" class="sheet-cancel" id="sheet-cancel">Cancelar</button>
+        <button type="button" class="sheet-confirm" id="sheet-confirm">Confirmar</button>
+      </div>
+    </div>
+  </div>
 
   <footer>Rocky Trading · @merencpe_BOT · Conta real Apex<br>Sem chaves nesta página: as posições vêm num snapshot gerado pelo bot e a gestão confirma-se sempre na conversa. Saldo oculto por omissão, só com Valores Mostrados.</footer>
 </div>
@@ -1227,16 +1268,111 @@
     other.hidden = true; other.textContent = "";
     n.textContent = text; n.hidden = !text;
   }
-  function positionAction(pos, action, btn){
-    if (!canSendData) {
-      showSnapNotice("Para gerir " + pos.symbol + ", abre esta Mini App pelo botão de teclado do /app dentro do @merencpe_BOT. " +
-        "É esse caminho que entrega o pedido ao bot, que depois mostra o resumo e pede a tua confirmação.");
-      window.scrollTo(0, 0);
-      return;
+  /* Confirmação dentro da app: tocar em Fechar/BE/BE+/Fechar 50% NÃO
+     sai logo para o bot. Abre esta folha com o resumo da ação; Cancelar
+     fica na app. Só o Confirmar envia o sendData — e é esse envio que
+     fecha a Mini App (limitação do Telegram), por isso a confirmação
+     final e a execução continuam a ser no bot, como antes. */
+  var pendingAction = null, sheetReturnFocus = null;
+  var ACTION_INFO = {
+    close:    { label: "Fechar posição",      verb: "Fechar 100%", cls: "close",
+                sub: "Fecha a posição inteira ao preço de mercado." },
+    be:       { label: "Mover SL para BE",    verb: "Mover SL para a entrada", cls: "be",
+                sub: "Move o Stop Loss para o preço de entrada (break-even)." },
+    be_plus:  { label: "Mover SL para BE+",   verb: "Mover SL para BE+", cls: "beplus",
+                sub: "Move o Stop Loss para ligeiramente a teu favor além da entrada, para cobrir taxas." },
+    close_50: { label: "Fechar 50%",          verb: "Fechar 50%", cls: "close50",
+                sub: "Fecha metade da posição ao preço de mercado; a outra metade fica aberta." }
+  };
+  function sheetRow(rows, label, value, cls){
+    var line = document.createElement("div"); line.className = "srow";
+    var dt = document.createElement("dt"); dt.textContent = label;
+    var dd = document.createElement("dd"); dd.textContent = value;
+    if (cls) dd.className = cls;
+    line.appendChild(dt); line.appendChild(dd); rows.appendChild(line);
+  }
+  function priceOrDash(v){ return v !== null ? fmtPrice(v) + " $" : "-"; }
+  function openActionSheet(pos, action, btn){
+    var info = ACTION_INFO[action]; if (!info) return;
+    pendingAction = { pos: pos, action: action };
+    sheetReturnFocus = btn || null;
+    $("sheet-title").textContent = info.label + " · " + pos.symbol.slice(0, -4);
+    $("sheet-sub").textContent = info.sub;
+    var rows = $("sheet-rows"); rows.innerHTML = "";
+    sheetRow(rows, "Posição", pos.symbol + " · " + pos.direction +
+      (pos.leverage !== null ? " " + fmt(pos.leverage, pos.leverage % 1 ? 1 : 0) + "X" : ""));
+    sheetRow(rows, "Preço atual", priceOrDash(pos.mark));
+    sheetRow(rows, "Entrada", priceOrDash(pos.entry));
+    sheetRow(rows, "Margem", (showValues && pos.margin !== null) ? fmt(pos.margin, 4) + " $" : "•••• $");
+    var pnlRef = pos.pnlPct !== null ? pos.pnlPct : pos.pnl;
+    sheetRow(rows, "PnL",
+      ((showValues && pos.pnl !== null) ? fmtSigned(pos.pnl, 2) + " $" : "•••• $") +
+      (pos.pnlPct !== null ? " / " + fmtSigned(pos.pnlPct, 2) + "%" : ""),
+      pnlRef === null || pnlRef === 0 ? "" : pnlRef > 0 ? "gain" : "risk");
+    sheetRow(rows, "Take Profit atual", priceOrDash(pos.tp));
+    sheetRow(rows, "Stop Loss atual", priceOrDash(pos.sl));
+    if (action === "be")
+      sheetRow(rows, "Novo Stop Loss", priceOrDash(pos.entry) + " (entrada)");
+    else if (action === "be_plus")
+      sheetRow(rows, "Novo Stop Loss",
+        pos.entry !== null
+          ? (pos.direction === "LONG" ? "acima" : "abaixo") + " de " + fmtPrice(pos.entry) +
+            " $ (entrada + margem; o bot calcula o valor exato)"
+          : "entrada + margem (o bot calcula o valor exato)");
+    else if (action === "close_50")
+      sheetRow(rows, "Depois", "50% fechado · 50% fica com o TP/SL atuais");
+    else
+      sheetRow(rows, "Depois", "Posição fechada por completo");
+    var confirmBtn = $("sheet-confirm");
+    confirmBtn.className = "sheet-confirm " + info.cls;
+    if (canSendData) {
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = "Confirmar: " + info.verb;
+      $("sheet-note").textContent = "Ao confirmares, o pedido vai ao bot e a Mini App fecha " +
+        "(é assim que o Telegram entrega o pedido). Nada executa já: o bot mostra o resumo " +
+        "final e só executa depois da tua confirmação na conversa.";
+    } else {
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = "Abre pelo /app no bot para enviar";
+      $("sheet-note").textContent = "Nesta abertura não há ligação ao bot, por isso o pedido " +
+        "não pode ser enviado daqui. Fecha e abre a Mini App pelo botão de teclado do /app " +
+        "dentro do @merencpe_BOT. Cancelar fica na app.";
     }
-    /* O bot cria a proposta e só executa depois da confirmação na conversa. */
-    sendToBot({ type: "rocky_trading_position_action", symbol: pos.symbol, action: action },
-      btn, "A enviar ao bot…");
+    $("action-sheet").hidden = false;
+    document.body.style.overflow = "hidden";
+    $("sheet-cancel").focus();
+    if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.impactOccurred("light"); } catch(e){} }
+  }
+  function closeActionSheet(){
+    $("action-sheet").hidden = true;
+    document.body.style.overflow = "";
+    pendingAction = null;
+    if (sheetReturnFocus) { try { sheetReturnFocus.focus(); } catch(e){} sheetReturnFocus = null; }
+  }
+  $("sheet-cancel").addEventListener("click", closeActionSheet);
+  $("action-sheet").addEventListener("click", function(ev){
+    if (ev.target === this) closeActionSheet();
+  });
+  document.addEventListener("keydown", function(ev){
+    if (ev.key === "Escape" && !$("action-sheet").hidden) closeActionSheet();
+  });
+  $("sheet-confirm").addEventListener("click", function(){
+    if (!pendingAction || !canSendData) return;
+    var pos = pendingAction.pos, action = pendingAction.action;
+    /* Só aqui sai da app: o sendData fecha a Mini App e o bot cria a
+       proposta, que só executa depois da confirmação na conversa. */
+    var sent = sendToBot(
+      { type: "rocky_trading_position_action", symbol: pos.symbol, action: action },
+      this, "A enviar ao bot…");
+    if (!sent) return;
+    /* Se a app não fechar (ponte não repassada), sendToBot repõe o
+       botão e avisa; fechar a folha passado esse tempo para se ver o aviso. */
+    setTimeout(function(){
+      if (!$("action-sheet").hidden) { closeActionSheet(); window.scrollTo(0, 0); }
+    }, 2400);
+  });
+  function positionAction(pos, action, btn){
+    openActionSheet(pos, action, btn);
   }
   function buildPositionCard(pos){
     var card = document.createElement("div"); card.className = "poscard";
