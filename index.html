@@ -1273,6 +1273,22 @@
     var dec = a >= 100 ? 2 : a >= 10 ? 3 : a >= 1 ? 4 : a >= 0.1 ? 5 : a >= 0.01 ? 6 : 8;
     return fmt(n, dec);
   }
+  /* PnL em % aparece sempre nos cartões, mesmo com Valores Ocultos
+     (•••• $ / −41,78%): margem e PnL em $ ficam mascarados. Se o
+     snapshot mascarado não trouxer pnlPct, calcula-se aqui a partir
+     de entrada, preço atual, direção e alavancagem — sem revelar
+     nenhum montante. */
+  function effectivePnlPct(pos){
+    if (pos.pnlPct !== null) return pos.pnlPct;
+    if (pos.pnl !== null && pos.margin !== null && pos.margin !== 0)
+      return pos.pnl / pos.margin * 100;
+    if (pos.entry !== null && pos.entry > 0 && pos.mark !== null &&
+        pos.leverage !== null) {
+      var move = (pos.mark / pos.entry - 1) * 100;
+      return (pos.direction === "SHORT" ? -move : move) * pos.leverage;
+    }
+    return null;
+  }
   function fmtClock(ms){
     return new Date(ms).toLocaleTimeString("pt-PT", {hour:"2-digit", minute:"2-digit"});
   }
@@ -1342,10 +1358,11 @@
     sheetRow(rows, "Preço atual", priceOrDash(pos.mark));
     sheetRow(rows, "Entrada", priceOrDash(pos.entry));
     sheetRow(rows, "Margem", (showValues && pos.margin !== null) ? fmt(pos.margin, 4) + " $" : "•••• $");
-    var pnlRef = pos.pnlPct !== null ? pos.pnlPct : pos.pnl;
+    var sheetPnlPct = effectivePnlPct(pos);
+    var pnlRef = sheetPnlPct !== null ? sheetPnlPct : pos.pnl;
     sheetRow(rows, "PnL",
       ((showValues && pos.pnl !== null) ? fmtSigned(pos.pnl, 2) + " $" : "•••• $") +
-      (pos.pnlPct !== null ? " / " + fmtSigned(pos.pnlPct, 2) + "%" : ""),
+      (sheetPnlPct !== null ? " / " + fmtSigned(sheetPnlPct, 2) + "%" : ""),
       pnlRef === null || pnlRef === 0 ? "" : pnlRef > 0 ? "gain" : "risk");
     sheetRow(rows, "Take Profit atual", priceOrDash(pos.tp));
     sheetRow(rows, "Stop Loss atual", priceOrDash(pos.sl));
@@ -1418,11 +1435,12 @@
     var sym = document.createElement("span"); sym.className = "possym";
     sym.textContent = pos.symbol.slice(0, -4);
     var pnl = document.createElement("span");
-    var pnlRef = pos.pnlPct !== null ? pos.pnlPct : pos.pnl;
+    var pnlPct = effectivePnlPct(pos);
+    var pnlRef = pnlPct !== null ? pnlPct : pos.pnl;
     pnl.className = "pospnl " + (pnlRef === null || pnlRef === 0 ? "flat" : pnlRef > 0 ? "pos" : "neg");
     var amount = (showValues && pos.pnl !== null) ? fmtSigned(pos.pnl, 2) + " $" : "•••• $";
-    pnl.textContent = pos.pnlPct !== null
-      ? amount + " / " + fmtSigned(pos.pnlPct, 2) + "%" : amount;
+    pnl.textContent = pnlPct !== null
+      ? amount + " / " + fmtSigned(pnlPct, 2) + "%" : amount;
     head.appendChild(sym); head.appendChild(pnl); card.appendChild(head);
 
     var dir = document.createElement("div");
@@ -1570,10 +1588,10 @@
         ? (snapshotHasValues()
             ? "Visíveis em Trading e Posições"
             : "A pedir snapshot com valores…")
-        : "Ocultos (••••••)";
+        : "Ocultos (••••••) · PnL % visível";
       $("pos-values-hint").textContent = showValues
         ? "Valores mostrados: saldo, margem e PnL visíveis em Trading e nos cartões."
-        : "Valores ocultos por omissão: saldo, margem e PnL mascarados em toda a app (••••••).";
+        : "Valores ocultos por omissão: saldo, margem e PnL em $ mascarados (••••••); o PnL em % continua visível nos cartões.";
     } else if (!inTelegram) {
       $("values-state").textContent = (showValues ? "Mostrados" : "Ocultos") +
         " — aplica-se dentro do Telegram";
@@ -1655,8 +1673,8 @@
       "<p><b>Dinheiro real.</b> Nada executa sem veres o resumo e confirmares no bot.</p>" +
       "<p>Saldo oculto por omissão — só aparece com <b>Valores Mostrados</b>.</p>" },
     valores: { title: "Valores: Ocultos / Mostrados", body:
-      "<p><b>Ocultos</b> (omissão): saldo, margem e PnL mascarados (••••••) em toda a app.</p>" +
-      "<p><b>Mostrados</b>: valores visíveis em Trading e nos cartões de Posições, a partir do snapshot do bot. A tua escolha viaja sempre no pedido ao bot.</p>" +
+      "<p><b>Ocultos</b> (omissão): saldo, margem e PnL em $ mascarados (••••••) em toda a app. O <b>PnL em %</b> continua visível nos cartões de Posições (ex.: •••• $ / −41,78%).</p>" +
+      "<p><b>Mostrados</b>: valores visíveis em Trading e nos cartões de Posições, com PnL em $ e %, a partir do snapshot do bot. A tua escolha viaja sempre no pedido ao bot.</p>" +
       "<p>Se o snapshot veio mascarado ou sem a conta, ao ligares Mostrados a app pede um snapshot novo ao bot.</p>" },
     limites: { title: "Limites da nova operação", body:
       "<ul><li>Margem até <b>3% do saldo</b> por operação</li>" +
