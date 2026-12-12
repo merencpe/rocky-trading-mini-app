@@ -334,7 +334,7 @@
 
   <div class="valuesbar">
     <div class="vlabel"><b>Valores</b> · saldo, margem e PnL <button type="button" class="infobtn sm" data-info="valores" aria-haspopup="dialog" aria-label="Informação sobre mostrar ou ocultar valores">i</button><span id="values-state">Ocultos por omissão (••••••)</span></div>
-    <button type="button" class="switch" id="values-toggle" aria-pressed="false" aria-label="Mostrar ou ocultar saldo, margem e PnL">OCULTAR</button>
+    <button type="button" class="switch" id="values-toggle" aria-pressed="false" aria-label="Ver saldo, margem e PnL">VER</button>
   </div>
 
   <div class="outside" id="outside" hidden>
@@ -1702,7 +1702,10 @@
   var valuesToggle = $("values-toggle");
   function renderValues(){
     valuesToggle.setAttribute("aria-pressed", showValues ? "true" : "false");
-    valuesToggle.textContent = showValues ? "VER" : "OCULTAR";
+    /* O botão diz a ação: ocultos → VER (mostrar); visíveis → OCULTAR. */
+    valuesToggle.textContent = showValues ? "OCULTAR" : "VER";
+    valuesToggle.setAttribute("aria-label", showValues
+      ? "Ocultar saldo, margem e PnL" : "Ver saldo, margem e PnL");
     if (snapshotState === "ok") {
       $("values-state").textContent = showValues
         ? (snapshotHasValues()
