@@ -1,0 +1,1097 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>Rocky Trading — Mini App</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root{
+    --bg:#081120; --panel:#0b1a30; --panel2:#0e213c; --line:#1d3557; --line2:#274a75;
+    --text:#eef4fc; --muted:#8fa8c4; --faint:#5f7a9c;
+    --green:#22c55e; --green-d:#16a34a; --red:#e5484d; --red-d:#c93338;
+    --amber:#f5b83d; --blue:#3b82f6;
+  }
+  html,body{margin:0;padding:0}
+  body{
+    background:radial-gradient(120% 60% at 50% 0%, #10264a 0%, var(--bg) 55%) fixed, var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    min-height:100dvh;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  .wrap{max-width:520px;margin:0 auto;padding:14px 14px 28px}
+
+  /* Tabs — como no exemplo */
+  .tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;background:#060f1e;border:1px solid var(--line);border-radius:14px;padding:4px}
+  .tab{appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;font-weight:600;font-size:15px;
+       padding:11px 4px;border-radius:10px;cursor:pointer;min-height:44px}
+  .tab[aria-selected="true"]{background:linear-gradient(180deg,#1c3d6b,#16325c);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+
+  .realacct{margin-top:12px;display:flex;align-items:center;gap:10px;background:rgba(229,72,77,.1);
+    border:1px solid rgba(229,72,77,.5);border-radius:12px;padding:10px 12px}
+  .realacct .dot{width:9px;height:9px;border-radius:50%;background:var(--red);flex:none;box-shadow:0 0 0 4px rgba(229,72,77,.18)}
+  .realacct b{color:#ff9a9d;letter-spacing:.06em;font-size:13px}
+  .realacct span{color:#f3d9d9;font-size:13px;line-height:1.35}
+
+  .outside{margin-top:12px;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.5);
+    border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;color:#cfe2fb}
+  .outside b{color:#fff}
+  .outside[hidden]{display:none}
+
+  .card{margin-top:14px;background:linear-gradient(180deg,var(--panel2),var(--panel));
+    border:1px solid var(--line);border-radius:18px;padding:18px 16px 16px;
+    box-shadow:0 18px 40px rgba(0,0,0,.45)}
+  .card h1{margin:0 0 4px;font-size:13px;letter-spacing:.18em;color:#7fb0e8;font-weight:700}
+  .limits{margin:0 0 16px;color:var(--muted);font-size:12.5px;line-height:1.5}
+  .limits b{color:var(--text);font-weight:600}
+
+  .row{display:grid;grid-template-columns:104px 1fr;align-items:center;gap:12px;margin-bottom:12px}
+  .row label{font-size:11.5px;letter-spacing:.07em;font-weight:700;color:#c7d7ec;line-height:1.35;text-transform:uppercase;overflow-wrap:normal}
+  .row label small{display:block;letter-spacing:.02em;text-transform:none;color:var(--faint);font-weight:500;font-size:11px;margin-top:2px}
+  .field{position:relative}
+  input{
+    width:100%;min-height:52px;background:#060f1e;border:1.5px solid var(--line2);border-radius:12px;
+    color:#fff;font:inherit;font-size:17px;font-weight:600;padding:12px 44px 12px 14px;outline:none;
+  }
+  input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(59,130,246,.25)}
+  input::placeholder{color:#47617f;font-weight:500}
+  input[readonly]{color:#9fd8ff;background:#081a30;border-style:dashed}
+  input.invalid{border-color:var(--red);box-shadow:0 0 0 3px rgba(229,72,77,.2)}
+  .unit{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--faint);font-size:13px;font-weight:700;pointer-events:none}
+  input.unit-long{padding-right:78px}
+  .fieldnote{margin:-4px 0 12px 116px;color:var(--faint);font-size:12.5px;line-height:1.5}
+  .err{grid-column:2;margin:-6px 0 10px;color:#ff9a9d;font-size:13px;line-height:1.4}
+  .err[hidden]{display:none}
+
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 12px 116px}
+  .chip{appearance:none;border:1px solid var(--line2);background:#0a1c34;color:#b9cfe8;font:inherit;
+    font-size:13px;font-weight:700;padding:8px 12px;border-radius:999px;cursor:pointer;min-height:36px}
+  .chip:active{background:#16325c;color:#fff}
+  .chip.on{background:#1c3d6b;color:#fff;border-color:#3b82f6}
+
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+  .buy,.sell{appearance:none;border:0;border-radius:14px;color:#fff;font:inherit;font-size:19px;font-weight:800;
+    letter-spacing:.06em;padding:17px 8px;cursor:pointer;min-height:58px}
+  .buy{background:linear-gradient(180deg,#2bd465,var(--green-d));box-shadow:0 8px 20px rgba(34,197,94,.3)}
+  .sell{background:linear-gradient(180deg,#f0565b,var(--red-d));box-shadow:0 8px 20px rgba(229,72,77,.3)}
+  .buy:active,.sell:active{transform:translateY(1px)}
+  .hint{margin:12px 2px 0;color:var(--faint);font-size:12.5px;line-height:1.55;text-align:center}
+
+  /* Resumo / confirmação */
+  .summary[hidden],.formview[hidden]{display:none}
+  .dirbadge{display:inline-block;padding:5px 12px;border-radius:999px;font-weight:800;font-size:13px;letter-spacing:.08em}
+  .dirbadge.long{background:rgba(34,197,94,.16);color:#4ade80;border:1px solid rgba(34,197,94,.5)}
+  .dirbadge.short{background:rgba(229,72,77,.16);color:#ff9a9d;border:1px solid rgba(229,72,77,.5)}
+  .sumtitle{display:flex;align-items:center;gap:10px;margin:2px 0 14px}
+  .sumtitle .sym{font-size:24px;font-weight:800;letter-spacing:.02em}
+  dl{margin:0}
+  .srow{display:flex;justify-content:space-between;gap:16px;padding:11px 2px;border-top:1px solid var(--line);font-size:15px}
+  .srow dt{color:var(--muted)}
+  .srow dd{margin:0;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+  .srow dd small{display:block;color:var(--faint);font-weight:500;font-size:12px;margin-top:1px}
+  .risk{color:#ff9a9d}.gain{color:#4ade80}
+  .confirm{width:100%;appearance:none;border:0;border-radius:14px;color:#fff;font:inherit;font-size:17px;
+    font-weight:800;padding:16px;cursor:pointer;min-height:56px;margin-top:16px}
+  .confirm.long{background:linear-gradient(180deg,#2bd465,var(--green-d))}
+  .confirm.short{background:linear-gradient(180deg,#f0565b,var(--red-d))}
+  .confirm:disabled{background:#243a57;color:#7d97b5;cursor:not-allowed;box-shadow:none}
+  .back{width:100%;appearance:none;background:transparent;border:1px solid var(--line2);border-radius:14px;
+    color:#c7d7ec;font:inherit;font-size:15px;font-weight:600;padding:14px;cursor:pointer;min-height:50px;margin-top:10px}
+
+  .panel[hidden]{display:none}
+  .botbtn{display:block;margin-top:18px;background:linear-gradient(180deg,#2a7de1,#1c62b8);color:#fff;
+    text-decoration:none;font-weight:800;font-size:16px;padding:16px;border-radius:14px;min-height:54px}
+  .botbtn small{display:block;font-weight:500;font-size:13px;color:#cfe2fb;margin-top:3px}
+  .botbtn[hidden],.primarybtn[hidden]{display:none}
+  /* Interruptor global mostrar/ocultar valores (toda a app; saldo sempre oculto) */
+  .valuesbar{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+    background:#060f1e;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .valuesbar .vlabel{font-size:13px;color:var(--muted);line-height:1.4}
+  .valuesbar .vlabel b{color:var(--text)}
+  .switch{appearance:none;border:1px solid var(--line2);background:#0a1c34;color:#b9cfe8;font:inherit;
+    font-size:13px;font-weight:800;padding:10px 14px;border-radius:999px;cursor:pointer;min-height:42px;flex:none}
+  .switch[aria-pressed="true"]{background:#1c3d6b;color:#fff;border-color:var(--blue)}
+
+  .posstate{color:var(--muted);font-size:14.5px;line-height:1.6;text-align:center;padding:22px 8px}
+  .posstate b{color:var(--text)}
+  .posstate code{background:#060f1e;border:1px solid var(--line);border-radius:6px;padding:1px 7px;color:#9fd8ff;font-size:13px}
+  .posstate .botbtn{text-align:center}
+  .primarybtn{width:100%;appearance:none;border:0;border-radius:14px;background:linear-gradient(180deg,#2a7de1,#1c62b8);
+    color:#fff;font:inherit;font-size:17px;font-weight:800;padding:17px 14px;cursor:pointer;min-height:58px;margin-top:6px}
+  .primarybtn small{display:block;font-weight:500;font-size:13px;color:#cfe2fb;margin-top:4px;line-height:1.45}
+  .primarybtn:disabled{opacity:.65;cursor:wait}
+  .managechips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0 4px}
+  .managechips span{border:1px solid var(--line2);background:#0a1c34;color:#c7d7ec;border-radius:999px;
+    font-size:13.5px;font-weight:700;padding:8px 13px}
+
+  /* Cartões de posições vindos do snapshot do bot */
+  .snapmeta{color:var(--muted);font-size:13px;line-height:1.55;margin:2px 0 12px}
+  .snapmeta b{color:var(--text)}
+  .snapnotice{background:rgba(245,184,61,.1);border:1px solid rgba(245,184,61,.5);border-radius:12px;
+    padding:12px 14px;font-size:14px;line-height:1.55;color:#f7e3b0;margin-bottom:12px}
+  .snapnotice[hidden],#pos-snapshot[hidden],#pos-empty[hidden]{display:none}
+  .poscard{background:#060f1e;border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px;margin-bottom:12px}
+  .poshead{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+  .possym{font-size:19px;font-weight:800;letter-spacing:.02em}
+  .pospnl{font-size:16px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .pospnl.pos{color:#4ade80}.pospnl.neg{color:#ff7a7e}.pospnl.flat{color:var(--muted)}
+  .posdir{font-size:14.5px;font-weight:800;letter-spacing:.04em;margin:3px 0 8px}
+  .posdir.long{color:#4ade80}.posdir.short{color:#ff7a7e}
+  .posrows{font-size:14.5px;line-height:1.65;color:#c7d7ec;font-variant-numeric:tabular-nums}
+  .posrows .k{color:var(--muted)}
+  .posactions{display:grid;grid-template-columns:1.25fr .7fr .75fr 1.15fr;gap:6px;margin-top:12px}
+  .act{appearance:none;border:0;border-radius:10px;color:#fff;font:inherit;font-size:13.5px;font-weight:800;
+    padding:12px 2px;cursor:pointer;min-height:44px;white-space:nowrap}
+  .act.close{background:linear-gradient(180deg,#f0565b,var(--red-d))}
+  .act.be{background:linear-gradient(180deg,#f7c948,#d99a16);color:#231a02}
+  .act.beplus{background:linear-gradient(180deg,#1f9d63,#157347)}
+  .act.close50{background:transparent;border:1.5px solid #1f9d63;color:#4ade80}
+  .act:active{transform:translateY(1px)}
+  .act:disabled{opacity:.55;cursor:not-allowed;transform:none}
+  .snapnote{color:var(--faint);font-size:12.5px;line-height:1.55;text-align:center;margin:2px 0 0}
+  footer{margin-top:16px;text-align:center;color:var(--faint);font-size:12px;line-height:1.6;padding:0 8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="tabs" role="tablist" aria-label="Secções">
+    <button class="tab" role="tab" id="tab-trading" aria-selected="true" data-panel="panel-trading">Trading</button>
+    <button class="tab" role="tab" id="tab-posicoes" aria-selected="false" data-panel="panel-posicoes">Posições</button>
+    <button class="tab" role="tab" id="tab-historico" aria-selected="false" data-panel="panel-historico">Histórico</button>
+  </div>
+
+  <div class="realacct" role="note">
+    <span class="dot" aria-hidden="true"></span>
+    <div><b>CONTA REAL · APEX</b><br><span>Dinheiro real. Nada executa sem veres o resumo e confirmares no bot. Saldo sempre oculto.</span></div>
+  </div>
+
+  <div class="valuesbar">
+    <div class="vlabel"><b>Valores</b> · margem e PnL em toda a app<br><span id="values-state">Ocultos nos cartões do bot (••••) · Saldo sempre oculto</span></div>
+    <button type="button" class="switch" id="values-toggle" aria-pressed="false" aria-label="Mostrar ou ocultar margem e PnL">Ocultos</button>
+  </div>
+
+  <div class="outside" id="outside" hidden>
+    Estás a ver isto <b>fora do Telegram</b>. Para enviar a operação, abre esta Mini App dentro do
+    <b>@merencpe_BOT</b>. Podes preencher e ver o resumo, mas o envio só funciona lá dentro.
+  </div>
+
+  <!-- TRADING -->
+  <section class="panel" id="panel-trading" role="tabpanel" aria-labelledby="tab-trading">
+    <div class="card">
+
+      <div class="formview" id="formview">
+        <h1>NOVA OPERAÇÃO</h1>
+        <p class="limits">Limites: margem até <b>3% do saldo</b> (oculto) por operação · máx. <b>10 posições abertas</b> · alavancagem até <b>10x</b> · <b>SL obrigatório</b> · <b>TP opcional</b> (máx. 1)</p>
+
+        <form id="order-form" novalidate autocomplete="off">
+          <div class="row">
+            <label for="symbol">Símbolo</label>
+            <div class="field">
+              <input id="symbol" list="symbols" placeholder="Ex.: BTC" autocapitalize="characters" spellcheck="false" inputmode="text" />
+            </div>
+          </div>
+          <datalist id="symbols"></datalist>
+          <div class="chips" id="symbol-chips" aria-label="Moedas rápidas"></div>
+          <p class="err" id="err-symbol" hidden></p>
+
+          <div class="row">
+            <label for="balancepct">% saldo Apex<small>conta real · máx. 3% / operação</small></label>
+            <div class="field">
+              <input id="balancepct" class="unit-long" placeholder="2" inputmode="decimal" /><span class="unit">% saldo</span>
+            </div>
+          </div>
+          <div class="chips" id="balancepct-chips" aria-label="Percentagens rápidas do saldo"></div>
+          <p class="fieldnote">% do saldo da conta real (oculto); a margem é calculada pelo bot a partir do saldo atual da Apex. Podes escrever outro valor até 3.</p>
+          <p class="err" id="err-balancepct" hidden></p>
+
+          <div class="row">
+            <label for="leverage">Alavancagem</label>
+            <div class="field">
+              <input id="leverage" placeholder="5" inputmode="decimal" /><span class="unit">x</span>
+            </div>
+          </div>
+          <div class="chips" id="lev-chips" aria-label="Alavancagens rápidas"></div>
+          <p class="err" id="err-leverage" hidden></p>
+
+          <div class="row">
+            <label for="ordervalue">Valor ordem Apex<small>% saldo × alavancagem</small></label>
+            <div class="field">
+              <input id="ordervalue" class="unit-long" readonly value="0,00" tabindex="-1" aria-label="Valor da ordem Apex em percentagem do saldo, calculado automaticamente" /><span class="unit">% saldo</span>
+            </div>
+          </div>
+          <p class="fieldnote">Em USDT, o valor da ordem é calculado pelo bot a partir do saldo atual da Apex e mostrado no resumo de confirmação no bot.</p>
+
+          <div class="row">
+            <label for="tp">TP %<small>opcional</small></label>
+            <div class="field">
+              <input id="tp" placeholder="Opcional — ex.: 2" inputmode="decimal" /><span class="unit">%</span>
+            </div>
+          </div>
+          <div class="chips" id="tp-chips" aria-label="TP rápido"></div>
+          <p class="err" id="err-tp" hidden></p>
+
+          <div class="row">
+            <label for="sl">SL %<small>obrigatório</small></label>
+            <div class="field">
+              <input id="sl" placeholder="1" inputmode="decimal" /><span class="unit">%</span>
+            </div>
+          </div>
+          <div class="chips" id="sl-chips" aria-label="SL rápido"></div>
+          <p class="err" id="err-sl" hidden></p>
+
+          <div class="actions">
+            <button type="button" class="buy" id="btn-buy">BUY</button>
+            <button type="button" class="sell" id="btn-sell">SELL</button>
+          </div>
+          <p class="hint">BUY = LONG (ganha se subir) · SELL = SHORT (ganha se descer).<br>Vês sempre um resumo e confirmas no bot antes de qualquer execução real.</p>
+        </form>
+      </div>
+
+      <div class="summary" id="summary" hidden>
+        <h1>CONFIRMAR OPERAÇÃO</h1>
+        <div class="sumtitle">
+          <span class="sym" id="sum-symbol">BTCUSDT</span>
+          <span class="dirbadge long" id="sum-dir">BUY · LONG</span>
+        </div>
+        <dl>
+          <div class="srow"><dt>Percentagem do saldo (conta real)</dt><dd id="sum-balancepct">—</dd></div>
+          <div class="srow"><dt>Margem em USDT</dt><dd id="sum-margin">—</dd></div>
+          <div class="srow"><dt>Alavancagem</dt><dd id="sum-lev">—</dd></div>
+          <div class="srow"><dt>Valor da ordem Apex</dt><dd id="sum-value">—</dd></div>
+          <div class="srow"><dt>Take Profit (opcional)</dt><dd id="sum-tp">—</dd></div>
+          <div class="srow"><dt>Stop Loss</dt><dd id="sum-sl">—</dd></div>
+          <div class="srow"><dt>Risco até ao stop</dt><dd class="risk" id="sum-risk">—</dd></div>
+          <div class="srow"><dt>Ganho até ao TP</dt><dd class="gain" id="sum-gain">—</dd></div>
+          <div class="srow"><dt>Risco / retorno</dt><dd id="sum-rr">—</dd></div>
+          <div class="srow"><dt>Operações abertas</dt><dd>Máx. 10<small>o bot bloqueia a 11.ª abertura · margem total máx. 30% do saldo (10 × 3%)</small></dd></div>
+        </dl>
+        <p class="hint">CONTA REAL: % do saldo (oculto); a margem é calculada pelo bot a partir do saldo atual da Apex (saldo × percentagem). Valores aproximados, sem taxas nem slippage. Ao enviares, o bot mostra o resumo final e a operação só executa depois da tua confirmação lá; o bot verifica o saldo, o preço atual e o limite de 10 posições abertas antes de executar.</p>
+        <button type="button" class="confirm long" id="btn-confirm">Enviar ao bot para confirmar</button>
+        <button type="button" class="back" id="btn-back">Voltar e editar</button>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- POSIÇÕES -->
+  <section class="panel" id="panel-posicoes" role="tabpanel" aria-labelledby="tab-posicoes" hidden>
+    <div class="card">
+      <h1>POSIÇÕES REAIS · APEX</h1>
+      <div id="pos-snapshot" hidden>
+        <p class="snapmeta" id="snap-meta"></p>
+        <div class="snapnotice" id="snap-notice" hidden></div>
+        <div id="positions-list"></div>
+        <p class="snapnote" id="snap-actions-note">Fechar, BE, BE+ e Fechar 50% pedem ao bot: nada executa sem veres o resumo e confirmares na conversa.</p>
+        <button type="button" class="primarybtn" id="btn-refresh-positions" style="margin-top:14px">
+          Atualizar posições no bot
+          <small>Fecha a Mini App e o bot responde com um snapshot novo</small>
+        </button>
+      </div>
+      <div class="snapnotice" id="pos-notice" hidden></div>
+      <div class="posstate" id="pos-empty" style="padding-top:6px">
+        <b id="pos-empty-title">Sem snapshot do bot, não há posições para mostrar aqui.</b><br>
+        <span id="pos-explain">Abre esta Mini App pelo <b>/app</b> dentro do <b>@merencpe_BOT</b>: o bot gera um
+        snapshot assinado e os cartões das tuas posições reais aparecem neste separador — símbolo, PnL,
+        direção e alavancagem, margem, entrada, TP e SL — com os botões de gestão de cada posição:</span>
+        <div class="managechips" aria-label="Botões de gestão no bot">
+          <span>Fechar</span><span>BE</span><span>BE+</span><span>Fechar 50%</span>
+        </div>
+        Nada executa logo: cada botão mostra primeiro o resumo e só executa depois da tua confirmação.
+      </div>
+      <button type="button" class="primarybtn" id="btn-positions">
+        Ver posições reais no bot
+        <small id="btn-positions-sub">Fecha a Mini App e o bot mostra os cartões na conversa, com valores ocultos</small>
+      </button>
+      <a class="botbtn" id="pos-botlink" href="https://t.me/merencpe_BOT" target="_blank" rel="noopener" style="text-align:center" hidden>
+        Abrir o @merencpe_BOT
+        <small>depois escreve /posicoes para veres as posições reais</small>
+      </a>
+      <p class="hint"><span id="pos-values-hint">Valores ocultos: ao pedires as posições, o bot mascara margem e PnL. O saldo fica sempre oculto (••••••).</span><br>
+      Limite do bot: máximo de <b>10 posições abertas</b> ao mesmo tempo.</p>
+    </div>
+  </section>
+
+  <!-- HISTÓRICO -->
+  <section class="panel" id="panel-historico" role="tabpanel" aria-labelledby="tab-historico" hidden>
+    <div class="card">
+      <h1>HISTÓRICO</h1>
+      <div class="posstate">
+        <b>O histórico também fica na conversa do bot.</b><br>
+        Esta página não lê dados da tua conta: as posições abertas vêm no snapshot
+        que o bot gera ao enviares <code>/app</code> no <b>@merencpe_BOT</b>. As fechadas
+        e os resumos de cada operação ficam registados na conversa do bot.
+        <a class="botbtn" href="https://t.me/merencpe_BOT" target="_blank" rel="noopener" style="text-align:center">
+          Abrir o @merencpe_BOT
+          <small>depois escreve /posicoes</small>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <footer>Rocky Trading · @merencpe_BOT · Conta real Apex<br>Sem chaves nesta página: as posições vêm num snapshot gerado pelo bot e a gestão confirma-se sempre na conversa. Saldo sempre oculto.</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* 70 moedas do radar (PONS excluída) */
+  var COINS = ["BTC","ETH","PRL","TAO","SOL","BNB","XRP","DOGE","ADA","SUI","AVAX","HYPE","OP","AAVE","LINK","ONDO","1000PEPE","UNI","CRV","ENS","IO","ZK","1000BONK","WIF","PENDLE","ZRO","NEAR","BCH","LTC","POL","ARB","WLD","STX","LDO","JUP","FIL","ENA","POPCAT","TRX","APT","INJ","S","SEI","MOODENG","HBAR","VIRTUAL","BERA","LAYER","XLM","PAXG","SAHARA","PUMP","PENGU","PROVE","USELESS","WLFI","XPL","SOMI","SKY","ASTER","STBL","MET","ZEC","MNT","CAKE","LIT","MON","MEGA","GRAM","CASHCAT"];
+  var MAX_BALANCE_PCT = 3, MAX_LEV = 10, MAX_OPEN_POSITIONS = 10;
+
+  var tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+  /* Deteção do Telegram e recolha de parâmetros de TODOS os canais onde
+     podem chegar: query e hash desta página, query/hash da página pai
+     (quando a Mini App vai incorporada numa moldura da mesma origem) e
+     referrer. O Telegram passa tgWebAppData/tgWebAppPlatform/
+     tgWebAppVersion/tgWebAppStartParam no hash; o bot passa o snapshot
+     na query (?snapshot=) e pode passá-lo também no hash ou no
+     start_param. Qualquer sinal destes conta como "dentro do Telegram":
+     nunca se diz "fora do Telegram" com um hash do Telegram presente.
+     O initData serve só para esta deteção e para ler o start_param;
+     nunca é enviado para fora nem guardado no dispositivo. A ponte com
+     o bot é o Telegram.WebApp.sendData, igual ao das ordens. */
+  function paramsFrom(str) {
+    if (!str) return null;
+    var s = String(str).replace(/^[#?]/, "");
+    var q = s.indexOf("?");
+    if (q > -1 && s.indexOf("=") > q) s = s.slice(q + 1);
+    try { return new URLSearchParams(s); } catch (e) { return null; }
+  }
+  var paramSources = [];
+  function addParamSource(search, hash) {
+    var a = paramsFrom(search), b = paramsFrom(hash);
+    if (a) paramSources.push(a);
+    if (b) paramSources.push(b);
+  }
+  addParamSource(window.location.search, window.location.hash);
+  [window.parent, window.top].forEach(function (w) {
+    if (!w || w === window) return;
+    try { addParamSource(w.location.search, w.location.hash); } catch (e) { /* outra origem: sem acesso */ }
+  });
+  try {
+    if (document.referrer) {
+      var refUrl = new URL(document.referrer);
+      addParamSource(refUrl.search, refUrl.hash);
+    }
+  } catch (e) {}
+  function getParam(names) {
+    for (var i = 0; i < paramSources.length; i++)
+      for (var j = 0; j < names.length; j++) {
+        var v = paramSources[i].get(names[j]);
+        if (v) return v;
+      }
+    return "";
+  }
+  var hashParams = paramsFrom(window.location.hash) || new URLSearchParams("");
+  var initData = (tg && tg.initData) ? tg.initData : getParam(["tgWebAppData"]);
+  var initDataParams = paramsFrom(initData);
+  var initUnsafe = (tg && tg.initDataUnsafe) ? tg.initDataUnsafe : {};
+  var tgPlatform = (tg && tg.platform && tg.platform !== "unknown")
+    ? tg.platform : getParam(["tgWebAppPlatform"]);
+  var startParam = getParam(["tgWebAppStartParam", "start_param", "startParam", "startapp"])
+    || (initUnsafe.start_param || "")
+    || (initDataParams ? (initDataParams.get("start_param") || "") : "");
+  var uaTelegram = /Telegram/i.test(navigator.userAgent || "");
+  var refTelegram = /(^|\.)t\.me\//i.test(document.referrer || "") ||
+    /telegram\./i.test(document.referrer || "");
+  var inTelegram = initData.length > 0 || !!tgPlatform || !!startParam ||
+    !!getParam(["tgWebAppData", "tgWebAppPlatform", "tgWebAppVersion", "tgWebAppThemeParams", "tgWebAppStartParam"]) ||
+    !!(initUnsafe.user || initUnsafe.chat || initUnsafe.query_id) ||
+    uaTelegram || refTelegram;
+  /* Para falar com o bot basta estar no Telegram e a ponte ter carregado;
+     não se exige initData, que algumas molduras não repassam à página. */
+  var canSendData = inTelegram && !!tg && typeof tg.sendData === "function";
+  if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+  if (!inTelegram) {
+    document.getElementById("outside").hidden = false;
+  } else if (!canSendData) {
+    var outside = document.getElementById("outside");
+    outside.innerHTML = "Estás <b>no Telegram</b>, mas a ligação ao bot não carregou nesta abertura. " +
+      "Fecha e volta a abrir a Mini App pelo botão de teclado do <b>/app</b> dentro do <b>@merencpe_BOT</b>.";
+    outside.hidden = false;
+  }
+
+  function $(id){ return document.getElementById(id); }
+  var el = { symbol:$("symbol"), balancepct:$("balancepct"), leverage:$("leverage"),
+             ordervalue:$("ordervalue"), tp:$("tp"), sl:$("sl") };
+
+  /* Lista de símbolos + atalhos */
+  var dl = $("symbols");
+  COINS.forEach(function(c){
+    var o = document.createElement("option"); o.value = c; o.label = c + "USDT"; dl.appendChild(o);
+  });
+  function chips(containerId, values, target, suffix){
+    var box = $(containerId);
+    values.forEach(function(v){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "chip";
+      b.textContent = (v === null) ? "Sem TP" : v + (suffix || "");
+      b.addEventListener("click", function(){
+        el[target].value = (v === null) ? "" : String(v);
+        clearErr(target); updateOrderValue(); markChips(box, b);
+      });
+      box.appendChild(b);
+    });
+  }
+  function markChips(box, active){
+    Array.prototype.forEach.call(box.children, function(c){ c.classList.toggle("on", c === active); });
+  }
+  chips("symbol-chips", ["BTC","ETH","SOL","BNB","XRP","HYPE"], "symbol", "");
+  chips("balancepct-chips", [1,2,3], "balancepct", "%");
+  chips("lev-chips", [1,2,3,5,7,10], "leverage", "x");
+  chips("tp-chips", [null,"0,5",1,2,3,5], "tp", "%");
+  chips("sl-chips", ["0,5",1,2,3], "sl", "%");
+
+  function parseNum(v){
+    if (typeof v !== "string") return NaN;
+    return parseFloat(v.trim().replace(/\s/g,"").replace(",", "."));
+  }
+  function fmt(n, dec){
+    return n.toLocaleString("pt-PT", {minimumFractionDigits:dec, maximumFractionDigits:dec});
+  }
+  function normalizeSymbol(raw){
+    var s = (raw || "").trim().toUpperCase().replace(/[\/\s-]/g, "");
+    if (s.slice(-4) === "USDT") s = s.slice(0, -4);
+    return s;
+  }
+
+  function setErr(field, msg){
+    var e = $("err-" + field);
+    e.textContent = msg; e.hidden = false;
+    el[field].classList.add("invalid");
+  }
+  function clearErr(field){
+    var e = $("err-" + field);
+    if (e) { e.hidden = true; e.textContent = ""; }
+    el[field].classList.remove("invalid");
+  }
+
+  function updateOrderValue(){
+    /* Sem saldo conhecido nesta página: só a exposição em % do saldo.
+       O valor em USDT é calculado pelo bot a partir do saldo atual. */
+    var p = parseNum(el.balancepct.value), l = parseNum(el.leverage.value);
+    el.ordervalue.value = (isFinite(p) && isFinite(l) && p > 0 && l > 0) ? fmt(p * l, 2) : "0,00";
+  }
+  ["balancepct","leverage"].forEach(function(f){
+    el[f].addEventListener("input", function(){ clearErr(f); updateOrderValue(); });
+  });
+  ["symbol","tp","sl"].forEach(function(f){
+    el[f].addEventListener("input", function(){ clearErr(f); });
+  });
+
+  function validate(){
+    var ok = true, firstBad = null;
+    function bad(field, msg){ setErr(field, msg); ok = false; if (!firstBad) firstBad = el[field]; }
+
+    var coin = normalizeSymbol(el.symbol.value);
+    if (!coin) bad("symbol", "Escolhe um símbolo, por exemplo BTC.");
+    else if (COINS.indexOf(coin) === -1)
+      bad("symbol", "“" + coin + "” não está nas 70 moedas do radar. Escolhe uma da lista.");
+
+    var balancePct = parseNum(el.balancepct.value);
+    if (!isFinite(balancePct) || balancePct <= 0) bad("balancepct", "Indica a percentagem do saldo da conta real, por exemplo 2 para 2% do saldo.");
+    else if (balancePct > MAX_BALANCE_PCT) bad("balancepct", "Máximo de " + MAX_BALANCE_PCT + "% do saldo Apex por operação. Usa " + MAX_BALANCE_PCT + " ou menos.");
+
+    var lev = parseNum(el.leverage.value);
+    if (!isFinite(lev) || lev < 1) bad("leverage", "Indica a alavancagem, de 1x a " + MAX_LEV + "x.");
+    else if (lev > MAX_LEV) bad("leverage", "Alavancagem máxima de " + MAX_LEV + "x nesta fase.");
+
+    var tp = null;
+    if (el.tp.value.trim() !== "") {
+      tp = parseNum(el.tp.value);
+      if (!isFinite(tp) || tp <= 0) { bad("tp", "O TP é opcional, mas se o preencheres tem de ser maior que 0. Ex.: 2 para +2%, ou deixa vazio para abrir sem TP."); tp = null; }
+    }
+
+    var sl = parseNum(el.sl.value);
+    if (!isFinite(sl) || sl <= 0) bad("sl", "O SL é obrigatório e tem de ser maior que 0. Ex.: 1 para −1%.");
+    else if (sl >= 100) bad("sl", "O SL tem de ser inferior a 100%.");
+    else if (isFinite(lev) && lev >= 1 && sl * lev >= 90)
+      bad("sl", "SL demasiado largo para " + fmt(lev, lev % 1 ? 1 : 0) + "x: a posição seria liquidada antes de o stop disparar (distância aprox. de liquidação: " + fmt(100 / lev, 1) + "%). Reduz o SL ou a alavancagem.");
+
+    if (!ok && firstBad) firstBad.focus();
+    return ok ? { coin: coin, balancePct: balancePct, leverage: lev, tp: tp, sl: sl } : null;
+  }
+
+  var pending = null;
+
+  function showSummary(direction){
+    var v = validate();
+    if (!v) { if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.notificationOccurred("error"); } catch(e){} } return; }
+    pending = { direction: direction, coin: v.coin, balancePct: v.balancePct, leverage: v.leverage, tp: v.tp, sl: v.sl };
+
+    /* Tudo em % do saldo: esta página não conhece o saldo, por isso não
+       inventa valores em USDT. Margem USDT = saldo × balancePct (no bot). */
+    var valuePct = v.balancePct * v.leverage;
+    var riskPct = valuePct * v.sl / 100, gainPct = (v.tp === null) ? null : valuePct * v.tp / 100;
+    var isLong = direction === "LONG";
+
+    $("sum-symbol").textContent = v.coin + "USDT";
+    var badge = $("sum-dir");
+    badge.textContent = isLong ? "BUY · LONG" : "SELL · SHORT";
+    badge.className = "dirbadge " + (isLong ? "long" : "short");
+    $("sum-balancepct").innerHTML = "";
+    $("sum-balancepct").appendChild(document.createTextNode(fmt(v.balancePct, 2) + "% do saldo"));
+    var pctSmall = document.createElement("small");
+    pctSmall.textContent = "máx. " + MAX_BALANCE_PCT + "% por operação";
+    $("sum-balancepct").appendChild(pctSmall);
+    $("sum-margin").innerHTML = "";
+    $("sum-margin").appendChild(document.createTextNode("Calculada pelo bot"));
+    var marginSmall = document.createElement("small");
+    marginSmall.textContent = "saldo atual da Apex (oculto) × " + fmt(v.balancePct, 2) + "%";
+    $("sum-margin").appendChild(marginSmall);
+    $("sum-lev").textContent = fmt(v.leverage, v.leverage % 1 ? 1 : 0) + "x";
+    $("sum-value").innerHTML = "";
+    $("sum-value").appendChild(document.createTextNode(fmt(valuePct, 2) + "% do saldo"));
+    var valueSmall = document.createElement("small");
+    valueSmall.textContent = "em USDT, calculado pelo bot a partir do saldo atual da Apex";
+    $("sum-value").appendChild(valueSmall);
+    $("sum-tp").innerHTML = "";
+    var tpSmall = document.createElement("small");
+    if (v.tp === null) {
+      $("sum-tp").appendChild(document.createTextNode("Sem TP"));
+      tpSmall.textContent = "sem alvo automático — fechas manualmente";
+    } else {
+      $("sum-tp").appendChild(document.createTextNode("+" + fmt(v.tp, 2) + "%"));
+      tpSmall.textContent = isLong ? "fecha em lucro se subir" : "fecha em lucro se descer";
+    }
+    $("sum-tp").appendChild(tpSmall);
+    $("sum-sl").innerHTML = "";
+    $("sum-sl").appendChild(document.createTextNode("−" + fmt(v.sl, 2) + "%"));
+    var slSmall = document.createElement("small");
+    slSmall.textContent = isLong ? "fecha em perda se descer" : "fecha em perda se subir";
+    $("sum-sl").appendChild(slSmall);
+    $("sum-risk").textContent = "−" + fmt(riskPct, 2) + "% do saldo";
+    $("sum-gain").textContent = (gainPct === null) ? "Sem TP" : "+" + fmt(gainPct, 2) + "% do saldo";
+    $("sum-rr").textContent = (v.tp === null) ? "— (sem TP)" : "1 : " + fmt(v.tp / v.sl, 2);
+
+    var confirm = $("btn-confirm");
+    confirm.className = "confirm " + (isLong ? "long" : "short");
+    if (canSendData) {
+      confirm.disabled = false;
+      confirm.textContent = "Enviar " + (isLong ? "BUY" : "SELL") + " ao bot para confirmar";
+    } else {
+      confirm.disabled = true;
+      confirm.textContent = "Abre no @merencpe_BOT para enviar";
+    }
+
+    $("formview").hidden = true;
+    $("summary").hidden = false;
+    window.scrollTo(0, 0);
+    if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.impactOccurred("medium"); } catch(e){} }
+  }
+
+  $("btn-buy").addEventListener("click", function(){ showSummary("LONG"); });
+  $("btn-sell").addEventListener("click", function(){ showSummary("SHORT"); });
+  $("btn-back").addEventListener("click", function(){
+    $("summary").hidden = true;
+    $("formview").hidden = false;
+    window.scrollTo(0, 0);
+  });
+
+  $("btn-confirm").addEventListener("click", function(){
+    if (!pending || !canSendData) return;
+    /* Contrato v2: sem margem fixa em USDT e sem saldo nesta página.
+       O bot lê o saldo atual da Apex (conta real, oculto), mostra o resumo
+       final e só executa após confirmação; margem = saldo × balancePct / 100;
+       bloqueia se já houver maxOpenPositions posições abertas. */
+    var payload = {
+      type: "rocky_trading_order",
+      version: 2,
+      environment: "real",
+      symbol: pending.coin + "USDT",
+      direction: pending.direction,
+      sizingMode: "balance_pct",
+      balancePct: pending.balancePct,
+      marginPctOfBalance: pending.balancePct,
+      maxBalancePct: MAX_BALANCE_PCT,
+      leverage: pending.leverage,
+      orderValuePctOfBalance: Math.round(pending.balancePct * pending.leverage * 100) / 100,
+      maxOpenPositions: MAX_OPEN_POSITIONS,
+      tpPct: pending.tp,
+      slPct: pending.sl,
+      ts: Date.now()
+    };
+    var btn = $("btn-confirm");
+    btn.disabled = true;
+    btn.textContent = "A enviar ao bot…";
+    try {
+      tg.sendData(JSON.stringify(payload));
+      setTimeout(function(){ try { tg.close(); } catch(e){} }, 350);
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = "Não foi possível enviar — tenta outra vez";
+    }
+  });
+
+  /* ---------- Posições reais via snapshot do bot + valores ----------
+     Não há endpoint público seguro para esta página estática ler a conta:
+     as posições chegam num snapshot assinado no URL gerado pelo bot ao
+     enviar /app e são renderizadas aqui em cartões. A ponte de volta é o
+     Telegram.WebApp.sendData: atualizar envia
+     {type:"rocky_trading_positions", showValues}, alternar valores com
+     snapshot mascarado envia {type:"rocky_trading_values", showValues} e
+     cada botão de gestão envia {type:"rocky_trading_position_action",
+     symbol, action}; o bot responde com snapshot novo ou com a proposta,
+     sempre com resumo e confirmação antes de executar. Saldo sempre
+     oculto. */
+  /* ---------- Snapshot de posições gerado pelo bot ----------
+     O bot gera o URL do /app com ?snapshot=<base64url(JSON)> (também
+     aceita JWT header.payload.assinatura e o parâmetro no hash).
+     A assinatura é do bot e só o bot a valida: esta página não tem
+     segredos, não faz fetch nem guarda nada; a expiração aqui é só UX
+     para não mostrar posições velhas como atuais. Cada ação volta ao
+     bot por sendData e o bot revalida e pede confirmação antes de
+     executar. O saldo nunca vem no snapshot nem é mostrado.
+     Formato: {showValues, issuedAt, expiresAt, positions:[{symbol,
+     direction, leverage, margin, entryPrice, markPrice, tp, sl,
+     pnl, pnlPct}]} — tempos em epoch (s ou ms) ou ISO. */
+  function b64urlDecode(s){
+    s = s.replace(/-/g, "+").replace(/_/g, "/");
+    while (s.length % 4) s += "=";
+    var bin = atob(s), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+  function snapshotPositionsOf(obj){
+    if (!obj || typeof obj !== "object") return null;
+    if (Array.isArray(obj)) return obj;
+    var keys = ["positions","openPositions","items","cards","list"];
+    for (var i = 0; i < keys.length; i++) {
+      var v = obj[keys[i]];
+      if (Array.isArray(v)) return v;
+      if (v && typeof v === "object")
+        return Object.keys(v).map(function(k){ return v[k]; });
+    }
+    return null;
+  }
+  function parseSnapshotParam(raw){
+    if (!raw || typeof raw !== "string" || raw.length > 24000) return null;
+    raw = raw.trim();
+    /* Aceita todos os formatos do bot: JWT header.payload.assinatura,
+       base64url/base64 do JSON, JSON direto, tudo isto também com
+       codificação URL a mais (dupla) ou prefixo antes do token. */
+    var candidates = [raw];
+    try { var dec = decodeURIComponent(raw); if (dec !== raw) candidates.push(dec); } catch (e) {}
+    var brace = raw.search(/[\{\[]/);
+    if (brace > 0) candidates.push(raw.slice(brace));
+    var jwtAt = raw.search(/[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/);
+    if (jwtAt > 0) candidates.push(raw.slice(jwtAt));
+    for (var c = 0; c < candidates.length; c++) {
+      var s = candidates[c].trim(), obj = null;
+      try {
+        if (s.charAt(0) === "{" || s.charAt(0) === "[") obj = JSON.parse(s);
+        else if (/^[A-Za-z0-9_+\/-]+\.[A-Za-z0-9_+\/-]+(\.[A-Za-z0-9_+\/-]+)?$/.test(s))
+          obj = JSON.parse(b64urlDecode(s.split(".")[1]));
+        else if (/^[A-Za-z0-9_+\/-]+={0,2}$/.test(s))
+          obj = JSON.parse(b64urlDecode(s));
+      } catch (e) { obj = null; }
+      if (!obj || typeof obj !== "object") continue;
+      if (!snapshotPositionsOf(obj)) {
+        var inner = obj.data || obj.payload || obj.snapshot;
+        if (inner && typeof inner === "object" && snapshotPositionsOf(inner)) obj = inner;
+        else if (typeof inner === "string") {
+          var nested = parseSnapshotParam(inner);
+          if (nested) return nested;
+          continue;
+        } else continue;
+      }
+      return obj;
+    }
+    return null;
+  }
+  function truthyParam(v){
+    return v === true || v === 1 || /^(1|true|sim|mostrados|mostrar|show|yes)$/i.test(String(v || "").trim());
+  }
+  function pick(o, keys){
+    for (var i = 0; i < keys.length; i++)
+      if (o && o[keys[i]] !== undefined && o[keys[i]] !== null) return o[keys[i]];
+    return null;
+  }
+  function snapNum(v){
+    if (typeof v === "number") return isFinite(v) ? v : null;
+    if (typeof v === "string") {
+      var t = v.trim();
+      if (!t || t.indexOf("•") > -1 || t.indexOf("*") > -1) return null;
+      if (t.indexOf(",") > -1 && t.indexOf(".") > -1) t = t.replace(/\./g, "");
+      var n = parseFloat(t.replace(/\s/g, "").replace(",", "."));
+      return isFinite(n) ? n : null;
+    }
+    return null;
+  }
+  function snapTime(v){
+    var n = snapNum(v);
+    if (n !== null && n > 0) return n < 1e12 ? n * 1000 : n;
+    if (typeof v === "string") { var d = Date.parse(v); return isFinite(d) ? d : null; }
+    return null;
+  }
+  function sanitizePosition(p){
+    if (!p || typeof p !== "object") return null;
+    var sym = String(pick(p, ["symbol","pair","coin","ticker"]) || "")
+      .toUpperCase().replace(/[\/\s-]/g, "");
+    if (!/^[A-Z0-9]{2,24}$/.test(sym)) return null;
+    if (sym.slice(-4) !== "USDT") sym += "USDT";
+    var dirRaw = String(pick(p, ["direction","side","positionSide"]) || "").toUpperCase();
+    var size = snapNum(pick(p, ["size","qty","quantity","amount"]));
+    var direction = (dirRaw === "SHORT" || dirRaw === "SELL") ? "SHORT"
+      : (dirRaw === "LONG" || dirRaw === "BUY") ? "LONG"
+      : (size !== null && size < 0) ? "SHORT" : "LONG";
+    return {
+      symbol: sym, direction: direction,
+      leverage: snapNum(pick(p, ["leverage","lev","alavancagem"])),
+      margin: snapNum(pick(p, ["margin","margem","marginUsd","initialMargin"])),
+      entry: snapNum(pick(p, ["entryPrice","entry","entrada","avgEntryPrice","openPrice"])),
+      mark: snapNum(pick(p, ["markPrice","currentPrice","atual","lastPrice","price"])),
+      tp: snapNum(pick(p, ["tp","takeProfit","takeProfitPrice","tpPrice"])),
+      sl: snapNum(pick(p, ["sl","stopLoss","stopLossPrice","slPrice"])),
+      pnl: snapNum(pick(p, ["pnl","pnlUsd","unrealizedPnl","profit","lucro"])),
+      pnlPct: snapNum(pick(p, ["pnlPct","pnlPercent","pnlPercentage","roe","roi"]))
+    };
+  }
+
+  /* O snapshot pode vir na query, no hash ou no start_param (incl. dentro
+     do tgWebAppData/initData). Um start_param que não seja snapshot
+     (ex.: "posicoes") é ignorado; um parâmetro snapshot ilegível conta
+     como inválido para se pedir um novo ao bot. */
+  var snapshotRaw = getParam(["snapshot", "snap", "positionsSnapshot"]) || null;
+  var snapshotObj = snapshotRaw ? parseSnapshotParam(snapshotRaw) : null;
+  if (!snapshotObj && startParam) {
+    var fromStart = parseSnapshotParam(startParam);
+    if (fromStart) { snapshotRaw = startParam; snapshotObj = fromStart; }
+  }
+  if (!snapshotObj && !snapshotRaw) {
+    var payloadRaw = getParam(["payload", "data"]);
+    var fromPayload = payloadRaw ? parseSnapshotParam(payloadRaw) : null;
+    if (fromPayload) { snapshotRaw = payloadRaw; snapshotObj = fromPayload; }
+  }
+  var snapshot = null, snapshotState = "none"; /* none | ok | expired | invalid */
+  if (snapshotRaw) {
+    if (!snapshotObj) snapshotState = "invalid";
+    else {
+      var rawPositions = snapshotPositionsOf(snapshotObj);
+      if (!rawPositions) snapshotState = "invalid";
+      else {
+        var positions = [];
+        rawPositions.slice(0, 20).forEach(function(p){
+          var sp = sanitizePosition(p); if (sp) positions.push(sp);
+        });
+        snapshot = {
+          showValues: truthyParam(pick(snapshotObj, ["showValues","valuesVisible","mostrarValores","sv"])),
+          issuedAt: snapTime(pick(snapshotObj, ["issuedAt","iat","generatedAt","updatedAt","ts"])),
+          expiresAt: snapTime(pick(snapshotObj, ["expiresAt","exp","expiry","validUntil"])),
+          readAt: snapTime(pick(snapshotObj, ["at","readAt","verifiedAt"])),
+          stale: pick(snapshotObj, ["stale"]) === true,
+          positions: positions
+        };
+        snapshotState = (snapshot.expiresAt && Date.now() > snapshot.expiresAt) ? "expired" : "ok";
+      }
+    }
+  }
+  /* Com snapshot válido não se diz "fora do Telegram": os cartões estão cá. */
+  if (snapshotState === "ok") $("outside").hidden = true;
+
+  /* Valores: o snapshot manda; sem snapshot, aceita a escolha que o bot
+     passar no URL (showValues/valores), senão OCULTO. A escolha atual
+     viaja sempre no pedido de posições ao bot. */
+  var showValues = snapshot ? snapshot.showValues
+    : truthyParam(getParam(["showValues", "values", "valores", "mostrarValores"]));
+
+  function snapshotHasValues(){
+    return !!(snapshot && snapshot.positions.some(function(p){
+      return p.margin !== null || p.pnl !== null;
+    }));
+  }
+  function fmtSigned(n, dec){
+    return (n > 0 ? "+" : n < 0 ? "−" : "") + fmt(Math.abs(n), dec);
+  }
+  function fmtPrice(n){
+    if (n === null) return "-";
+    var a = Math.abs(n);
+    var dec = a >= 100 ? 2 : a >= 10 ? 3 : a >= 1 ? 4 : a >= 0.1 ? 5 : a >= 0.01 ? 6 : 8;
+    return fmt(n, dec);
+  }
+  function fmtClock(ms){
+    return new Date(ms).toLocaleTimeString("pt-PT", {hour:"2-digit", minute:"2-digit"});
+  }
+  function sendToBot(payload, btn, busyText){
+    var original = btn ? btn.innerHTML : "";
+    if (btn) { btn.disabled = true; btn.textContent = busyText; }
+    try {
+      tg.sendData(JSON.stringify(payload));
+      setTimeout(function(){ try { tg.close(); } catch(e){} }, 350);
+      /* Se a Mini App não fechar, o pedido pode não ter chegado ao bot
+         (moldura que não repassa a ponte): repõe o botão e explica, em
+         vez de ficar morto. */
+      setTimeout(function(){
+        if (btn && btn.disabled) {
+          btn.disabled = false; btn.innerHTML = original;
+          showSnapNotice("Se o bot não respondeu na conversa, o pedido não chegou lá. " +
+            "Fecha esta janela e abre a Mini App pelo botão de teclado do /app dentro do @merencpe_BOT, " +
+            "ou escreve /posicoes no bot.");
+        }
+      }, 2200);
+      return true;
+    } catch (e) {
+      if (btn) { btn.disabled = false; btn.textContent = "Não foi possível enviar — tenta outra vez"; }
+      return false;
+    }
+  }
+  function showSnapNotice(text){
+    var inSnap = !$("pos-snapshot").hidden;
+    var n = inSnap ? $("snap-notice") : $("pos-notice");
+    var other = inSnap ? $("pos-notice") : $("snap-notice");
+    other.hidden = true; other.textContent = "";
+    n.textContent = text; n.hidden = !text;
+  }
+  function positionAction(pos, action, btn){
+    if (!canSendData) {
+      showSnapNotice("Para gerir " + pos.symbol + ", abre esta Mini App pelo botão de teclado do /app dentro do @merencpe_BOT. " +
+        "É esse caminho que entrega o pedido ao bot, que depois mostra o resumo e pede a tua confirmação.");
+      window.scrollTo(0, 0);
+      return;
+    }
+    /* O bot cria a proposta e só executa depois da confirmação na conversa. */
+    sendToBot({ type: "rocky_trading_position_action", symbol: pos.symbol, action: action },
+      btn, "A enviar ao bot…");
+  }
+  function buildPositionCard(pos){
+    var card = document.createElement("div"); card.className = "poscard";
+    var head = document.createElement("div"); head.className = "poshead";
+    var sym = document.createElement("span"); sym.className = "possym";
+    sym.textContent = pos.symbol.slice(0, -4);
+    var pnl = document.createElement("span");
+    var pnlRef = pos.pnlPct !== null ? pos.pnlPct : pos.pnl;
+    pnl.className = "pospnl " + (pnlRef === null || pnlRef === 0 ? "flat" : pnlRef > 0 ? "pos" : "neg");
+    var amount = (showValues && pos.pnl !== null) ? fmtSigned(pos.pnl, 2) + " $" : "•••• $";
+    pnl.textContent = pos.pnlPct !== null
+      ? amount + " / " + fmtSigned(pos.pnlPct, 2) + "%" : amount;
+    head.appendChild(sym); head.appendChild(pnl); card.appendChild(head);
+
+    var dir = document.createElement("div");
+    dir.className = "posdir " + (pos.direction === "LONG" ? "long" : "short");
+    dir.textContent = pos.direction +
+      (pos.leverage !== null ? " " + fmt(pos.leverage, pos.leverage % 1 ? 1 : 0) + "X" : "");
+    card.appendChild(dir);
+
+    var rows = document.createElement("div"); rows.className = "posrows";
+    function row(label, value){
+      var line = document.createElement("div");
+      var k = document.createElement("span"); k.className = "k"; k.textContent = label + ": ";
+      line.appendChild(k); line.appendChild(document.createTextNode(value));
+      rows.appendChild(line);
+    }
+    row("Margem", (showValues && pos.margin !== null) ? fmt(pos.margin, 4) + " $" : "•••• $");
+    row("Entrada", fmtPrice(pos.entry) + (pos.entry !== null ? " $" : ""));
+    if (pos.mark !== null) row("Atual", fmtPrice(pos.mark) + " $");
+    row("Take Profit", fmtPrice(pos.tp) + (pos.tp !== null ? " $" : ""));
+    row("Stop Loss", fmtPrice(pos.sl) + (pos.sl !== null ? " $" : ""));
+    card.appendChild(rows);
+
+    var actions = document.createElement("div"); actions.className = "posactions";
+    [["Fechar","close","close"], ["BE","be","be"], ["BE+","be_plus","beplus"],
+     ["Fechar 50%","close_50","close50"]].forEach(function(a){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "act " + a[2]; b.textContent = a[0];
+      b.setAttribute("aria-label", a[0] + " " + pos.symbol);
+      b.addEventListener("click", function(){ positionAction(pos, a[1], b); });
+      actions.appendChild(b);
+    });
+    card.appendChild(actions);
+    return card;
+  }
+  function renderSnapshot(){
+    var box = $("pos-snapshot"), list = $("positions-list"), meta = $("snap-meta");
+    var refresh = $("btn-refresh-positions");
+    list.innerHTML = "";
+    if (snapshotState === "none") { box.hidden = true; $("pos-empty").hidden = false; return; }
+    box.hidden = false; $("pos-empty").hidden = true;
+    $("btn-positions").hidden = true;
+    /* Dentro do Telegram, atualizar é pedir ao bot (sendData); o link
+       "Abrir o bot" só aparece fora do Telegram. */
+    refresh.hidden = !inTelegram;
+    $("pos-botlink").hidden = inTelegram || snapshotState === "ok";
+    $("snap-actions-note").hidden = snapshotState !== "ok" || !snapshot.positions.length;
+
+    if (snapshotState === "invalid") {
+      meta.innerHTML = "<b>Snapshot inválido.</b>";
+      showSnapNotice(inTelegram
+        ? "Não consegui ler o snapshot das posições. Carrega em Atualizar posições no bot para pedires um novo."
+        : "Não consegui ler o snapshot das posições. Abre esta Mini App pelo /app dentro do @merencpe_BOT para pedires um novo.");
+      return;
+    }
+    if (snapshotState === "expired") {
+      meta.innerHTML = "<b>Snapshot expirado</b>" +
+        (snapshot.expiresAt ? " às " + fmtClock(snapshot.expiresAt) : "") + ".";
+      showSnapNotice(inTelegram
+        ? "Estas posições já podem estar desatualizadas, por isso não as mostro como atuais. Carrega em Atualizar posições no bot para um snapshot novo."
+        : "Estas posições já podem estar desatualizadas. Abre esta Mini App pelo /app dentro do @merencpe_BOT para um snapshot novo.");
+      return;
+    }
+    var count = snapshot.positions.length;
+    meta.innerHTML = "";
+    var metaStrong = document.createElement("b");
+    metaStrong.textContent = count === 0 ? "Sem posições abertas"
+      : count === 1 ? "1 posição aberta" : count + " posições abertas";
+    meta.appendChild(metaStrong);
+    meta.appendChild(document.createTextNode(
+      (snapshot.issuedAt ? " · snapshot do bot das " + fmtClock(snapshot.issuedAt) : " · snapshot do bot") +
+      (snapshot.readAt ? " · leitura da Apex das " + fmtClock(snapshot.readAt) : "") +
+      (snapshot.expiresAt ? " · válido até às " + fmtClock(snapshot.expiresAt) : "")));
+    if (count === 0) {
+      showSnapNotice("O bot não tinha posições abertas neste snapshot. Atualiza para confirmares o estado atual.");
+      return;
+    }
+    if (snapshot.stale) {
+      showSnapNotice("A leitura fresca da Apex falhou: estes cartões são da última leitura guardada" +
+        (snapshot.readAt ? " (" + fmtClock(snapshot.readAt) + ")" : "") + ". Atualiza antes de gerires uma posição.");
+    } else if (showValues && !snapshotHasValues()) {
+      showSnapNotice(inTelegram
+        ? "Os valores vieram ocultos neste snapshot. Carrega em Atualizar posições no bot, ou alterna Valores, para pedires um snapshot com margem e PnL visíveis."
+        : "Os valores vieram ocultos neste snapshot. Para os veres, abre esta Mini App pelo botão de teclado do /app dentro do @merencpe_BOT e escolhe Valores: Mostrados.");
+    } else if (!canSendData) {
+      showSnapNotice("Estás a ver o snapshot do bot. Para Fechar, BE, BE+ ou Fechar 50%, abre pelo botão de teclado do /app dentro do @merencpe_BOT: é esse caminho que entrega o pedido ao bot.");
+    } else {
+      showSnapNotice("");
+    }
+    snapshot.positions.forEach(function(pos){ list.appendChild(buildPositionCard(pos)); });
+  }
+  $("btn-refresh-positions").addEventListener("click", function(){
+    if (!canSendData) {
+      showSnapNotice("A ligação ao bot não carregou nesta abertura. Fecha e abre a Mini App pelo botão de teclado do /app dentro do @merencpe_BOT.");
+      return;
+    }
+    sendToBot({ type: "rocky_trading_positions", showValues: showValues },
+      this, "A pedir um snapshot novo ao bot…");
+  });
+
+  var posBtn = $("btn-positions"), posBtnSub = $("btn-positions-sub");
+  function renderPositionsButton(){
+    if (snapshotState !== "none") { renderSnapshot(); return; }
+    $("pos-snapshot").hidden = true;
+    $("pos-empty").hidden = false;
+    if (!inTelegram) {
+      /* Fora do Telegram (página partilhável): só explicação curta e o
+         botão para abrir o bot, sem prometer cartões nesta página. */
+      posBtn.hidden = true;
+      $("pos-botlink").hidden = false;
+      $("pos-empty-title").textContent = "Sem snapshot do bot, não há posições para mostrar aqui.";
+      $("pos-explain").innerHTML = "Abre esta Mini App pelo <b>/app</b> dentro do <b>@merencpe_BOT</b>: o bot gera um " +
+        "snapshot assinado e os cartões aparecem aqui, com a tua escolha Ocultos/Mostrados. Aqui fora não há " +
+        "snapshot, por isso o botão abaixo só abre o bot. Os botões de gestão de cada posição são:";
+    } else {
+      /* Dentro do Telegram sem snapshot: botão que pede as posições ao
+         bot por sendData, com a escolha atual de valores — nunca o
+         link "Abrir o bot". */
+      posBtn.hidden = false;
+      $("pos-botlink").hidden = true;
+      $("pos-empty-title").textContent = "Posições ainda não chegaram a esta abertura.";
+      $("pos-explain").innerHTML = "Ainda não chegou o snapshot das posições a esta abertura. Carrega no botão abaixo: " +
+        "o pedido vai ao <b>@merencpe_BOT</b> com a tua escolha de valores (" +
+        (showValues ? "<b>Mostrados</b>" : "<b>Ocultos</b>") + ") e o bot responde com um snapshot novo " +
+        "para abrires aqui os cartões das tuas posições reais — símbolo, PnL, direção e " +
+        "alavancagem, margem, entrada, TP e SL — com os botões de gestão de cada posição:";
+      posBtnSub.textContent = showValues
+        ? "Pede as posições ao bot com margem e PnL visíveis (saldo sempre oculto)"
+        : "Pede as posições ao bot com valores ocultos";
+    }
+  }
+  posBtn.addEventListener("click", function(){
+    if (!canSendData) {
+      showSnapNotice("A ligação ao bot não carregou nesta abertura. Fecha e abre a Mini App pelo botão de teclado do /app dentro do @merencpe_BOT, ou escreve /posicoes no bot.");
+      return;
+    }
+    /* Mesmo padrão sendData já usado nas ordens: envia o pedido ao bot
+       com o estado atual do interruptor de valores (Mostrados viaja no
+       pedido) e fecha a Mini App; o bot responde com o snapshot novo. */
+    sendToBot({ type: "rocky_trading_positions", showValues: showValues },
+      posBtn, "A pedir as posições ao bot…");
+  });
+
+  var valuesToggle = $("values-toggle");
+  function renderValues(){
+    valuesToggle.setAttribute("aria-pressed", showValues ? "true" : "false");
+    valuesToggle.textContent = showValues ? "Mostrados" : "Ocultos";
+    if (snapshotState === "ok") {
+      $("values-state").textContent = showValues
+        ? (snapshotHasValues()
+            ? "Visíveis nos cartões de Posições · Saldo sempre oculto"
+            : "Mostrados — a pedir snapshot com valores ao bot · Saldo sempre oculto")
+        : "Ocultos nos cartões de Posições (••••) · Saldo sempre oculto";
+      $("pos-values-hint").textContent = showValues
+        ? "Valores mostrados: margem e PnL visíveis nos cartões. O saldo fica sempre oculto (••••••)."
+        : "Valores ocultos: margem e PnL mascarados nos cartões. O saldo fica sempre oculto (••••••).";
+    } else if (!inTelegram) {
+      $("values-state").textContent = (showValues ? "Mostrados" : "Ocultos") +
+        " — aplica-se ao pedido dentro do Telegram · Saldo sempre oculto";
+      $("pos-values-hint").textContent = "A escolha " + (showValues ? "Mostrados" : "Ocultos") +
+        " só é aplicada quando pedires as posições dentro do Telegram, pelo /app. " +
+        "Por /posicoes, o bot usa a omissão dele. O saldo fica sempre oculto (••••••).";
+    } else {
+      $("values-state").textContent = showValues
+        ? "Mostrados — viaja com o pedido de posições ao bot · Saldo sempre oculto"
+        : "Ocultos — viaja com o pedido de posições ao bot (••••) · Saldo sempre oculto";
+      $("pos-values-hint").textContent = showValues
+        ? "Valores mostrados: o pedido ao bot leva Mostrados e os cartões vêm com margem e PnL. O saldo fica sempre oculto (••••••)."
+        : "Valores ocultos: o pedido ao bot leva Ocultos e os cartões vêm com margem e PnL mascarados. O saldo fica sempre oculto (••••••).";
+    }
+    renderPositionsButton();
+  }
+  valuesToggle.addEventListener("click", function(){
+    /* Alterna já nos cartões do snapshot, sem ficar preso em Ocultos.
+       Se o snapshot veio mascarado (sem margem/PnL), pede um novo ao
+       bot com a escolha; o sendData fecha a Mini App e o bot responde
+       com o snapshot atualizado. Ocultar é sempre imediato e local. */
+    showValues = !showValues;
+    renderValues();
+    if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.selectionChanged(); } catch(e){} }
+    if (showValues && snapshotState === "ok" && snapshot.positions.length &&
+        !snapshotHasValues() && canSendData) {
+      $("values-state").textContent = "A pedir valores ao bot…";
+      sendToBot({ type: "rocky_trading_values", showValues: showValues }, valuesToggle, "A pedir…");
+    }
+  });
+
+  /* Separadores */
+  var tabs = document.querySelectorAll(".tab");
+  function activateTab(tab){
+    Array.prototype.forEach.call(tabs, function(t){
+      t.setAttribute("aria-selected", t === tab ? "true" : "false");
+      $(t.getAttribute("data-panel")).hidden = t !== tab;
+    });
+  }
+  Array.prototype.forEach.call(tabs, function(tab){
+    tab.addEventListener("click", function(){ activateTab(tab); });
+  });
+  /* Com snapshot (ou pedido explícito de posições), abre logo em
+     Posições: os cartões aparecem sem toque extra. */
+  var wantPositions = snapshotState !== "none" ||
+    /posi/i.test(getParam(["tab", "separador"]) || "") ||
+    /posi/i.test(startParam || "");
+  if (wantPositions) activateTab($("tab-posicoes"));
+  /* Se o hash do Telegram/snapshot só aparecer depois do carregamento
+     (moldura que o injeta tarde), recarrega uma vez para o ler. */
+  window.addEventListener("hashchange", function(){
+    var h = window.location.hash || "";
+    if (/tgWebApp|snapshot=/.test(h) && snapshotState === "none" && !inTelegram)
+      window.location.reload();
+  });
+
+  document.addEventListener("click", function(ev){
+    var a = ev.target && ev.target.closest ? ev.target.closest(".botbtn") : null;
+    if (a && tg && tg.openTelegramLink) {
+      ev.preventDefault();
+      try { tg.openTelegramLink("https://t.me/merencpe_BOT"); } catch(e){}
+    }
+  });
+
+  renderValues();
+  updateOrderValue();
+})();
+</script>
+</body>
+</html>
