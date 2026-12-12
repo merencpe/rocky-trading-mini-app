@@ -334,7 +334,7 @@
 
   <div class="valuesbar">
     <div class="vlabel"><b>Valores</b> · saldo, margem e PnL <button type="button" class="infobtn sm" data-info="valores" aria-haspopup="dialog" aria-label="Informação sobre mostrar ou ocultar valores">i</button><span id="values-state">Ocultos por omissão (••••••)</span></div>
-    <button type="button" class="switch" id="values-toggle" aria-pressed="false" aria-label="Mostrar ou ocultar saldo, margem e PnL">Ocultos</button>
+    <button type="button" class="switch" id="values-toggle" aria-pressed="false" aria-label="Mostrar ou ocultar saldo, margem e PnL">OCULTAR</button>
   </div>
 
   <div class="outside" id="outside" hidden>
@@ -373,7 +373,7 @@
               <div class="acctval risk"><span id="acct-risk">•••••• $</span><small id="acct-risk-sub">preenche o SL</small></div>
             </div>
           </div>
-          <p class="acctnote" id="acct-note" hidden>Ocultos por omissão. Carrega em Valores: Mostrados para veres saldo, disponível e os cálculos em USDT.</p>
+          <p class="acctnote" id="acct-note" hidden>Ocultos por omissão. Carrega no botão dos Valores para veres saldo, disponível e os cálculos em USDT.</p>
           <button type="button" class="acctbtn" id="acct-request" hidden>Pedir valores ao bot</button>
         </div>
 
@@ -1156,7 +1156,7 @@
       : "preenche o SL";
     var note = $("acct-note"), req = $("acct-request");
     if (!showValues) {
-      note.textContent = "Ocultos por omissão. Carrega em Valores: Mostrados para veres saldo, disponível e os cálculos em USDT.";
+      note.textContent = "Ocultos por omissão. Carrega no botão dos Valores para veres saldo, disponível e os cálculos em USDT.";
       req.hidden = true;
     } else if (visible) {
       note.textContent = "Do snapshot do bot" +
@@ -1643,7 +1643,7 @@
     } else if (showValues && !snapshotHasValues()) {
       showSnapNotice(inTelegram
         ? "Os valores vieram ocultos neste snapshot. Carrega em Atualizar posições no bot, ou alterna Valores, para pedires um snapshot com saldo, margem e PnL visíveis."
-        : "Os valores vieram ocultos neste snapshot. Para os veres, abre esta Mini App pelo botão de teclado do /app dentro do @merencpe_BOT e escolhe Valores: Mostrados.");
+        : "Os valores vieram ocultos neste snapshot. Para os veres, abre esta Mini App pelo botão de teclado do /app dentro do @merencpe_BOT e ativa os Valores.");
     } else if (!canSendData) {
       showSnapNotice("Estás a ver o snapshot do bot. Para Fechar, BE, BE+ ou Fechar 50%, abre pelo botão de teclado do /app dentro do @merencpe_BOT: é esse caminho que entrega o pedido ao bot.");
     } else {
@@ -1702,7 +1702,7 @@
   var valuesToggle = $("values-toggle");
   function renderValues(){
     valuesToggle.setAttribute("aria-pressed", showValues ? "true" : "false");
-    valuesToggle.textContent = showValues ? "Mostrados" : "Ocultos";
+    valuesToggle.textContent = showValues ? "VER" : "OCULTAR";
     if (snapshotState === "ok") {
       $("values-state").textContent = showValues
         ? (snapshotHasValues()
