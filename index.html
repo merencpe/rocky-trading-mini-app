@@ -102,7 +102,7 @@
   .acctbtn[hidden]{display:none}
   .acctbtn:disabled{opacity:.6;cursor:wait}
 
-  .row{display:grid;grid-template-columns:104px 1fr;align-items:center;gap:12px;margin-bottom:12px}
+  .row{display:grid;grid-template-columns:130px 1fr;align-items:center;gap:12px;margin-bottom:12px}
   .row label{font-size:11.5px;letter-spacing:.07em;font-weight:700;color:#c7d7ec;line-height:1.35;text-transform:uppercase;overflow-wrap:normal}
   .row label small{display:block;letter-spacing:.02em;text-transform:none;color:var(--faint);font-weight:500;font-size:11px;margin-top:2px}
   .field{position:relative}
@@ -116,11 +116,10 @@
   input.invalid{border-color:var(--red);box-shadow:0 0 0 3px rgba(229,72,77,.2)}
   .unit{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--faint);font-size:13px;font-weight:700;pointer-events:none}
   input.unit-long{padding-right:78px}
-  .fieldnote{margin:-4px 0 12px 116px;color:var(--faint);font-size:12.5px;line-height:1.5}
   .err{grid-column:2;margin:-6px 0 10px;color:#ff9a9d;font-size:13px;line-height:1.4}
   .err[hidden]{display:none}
 
-  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 12px 116px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 12px 142px}
   .chip{appearance:none;border:1px solid var(--line2);background:#0a1c34;color:#b9cfe8;font:inherit;
     font-size:13px;font-weight:700;padding:8px 12px;border-radius:999px;cursor:pointer;min-height:36px}
   .chip:active{background:#16325c;color:#fff}
@@ -233,6 +232,41 @@
   .sheet-confirm.close50{background:transparent;border:1.5px solid #1f9d63;color:#4ade80}
   .sheet-confirm:disabled{opacity:.55;cursor:not-allowed}
   .sheet-cancel:active,.sheet-confirm:active{transform:translateY(1px)}
+  /* Botão de informação (i): explicações atrás de um toque */
+  .infobtn{appearance:none;flex:none;width:26px;height:26px;border-radius:50%;
+    border:1px solid var(--line2);background:rgba(59,130,246,.1);color:#7fb0e8;
+    font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:700;
+    font-size:15px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;
+    justify-content:center;padding:0;vertical-align:middle}
+  .infobtn.sm{width:22px;height:22px;font-size:13px}
+  .infobtn:active{background:#1c3d6b;color:#fff}
+  .headrow{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+  .headrow h1,.headrow h2{margin:0}
+  .headgroup{display:flex;align-items:center;gap:7px}
+  .labelwrap{display:flex;align-items:center;gap:5px;min-width:0}
+  .labelwrap label{flex:1;min-width:0}
+  .hint .infobtn,footer .infobtn{margin-left:5px}
+  .info-overlay{position:fixed;inset:0;background:rgba(2,6,14,.72);z-index:70;
+    display:flex;align-items:flex-end;justify-content:center}
+  .info-overlay[hidden]{display:none}
+  .info-sheet{width:100%;max-width:520px;background:linear-gradient(180deg,#10264a,#0b1a30);
+    border:1px solid var(--line2);border-bottom:0;border-radius:20px 20px 0 0;
+    padding:18px 18px calc(16px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    box-shadow:0 -18px 50px rgba(0,0,0,.6);max-height:88dvh;overflow-y:auto}
+  @media (min-width:560px){.info-overlay{align-items:center;padding:20px}
+    .info-sheet{border-radius:20px;border-bottom:1px solid var(--line2)}}
+  .info-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+  .info-head h2{margin:0;font-size:17px;font-weight:800}
+  .info-body{color:#c7d7ec;font-size:14.5px;line-height:1.65}
+  .info-body p{margin:0 0 10px}
+  .info-body p:last-child{margin-bottom:0}
+  .info-body b{color:#fff}
+  .info-body ul{margin:0 0 10px;padding-left:20px}
+  .info-body li{margin-bottom:5px}
+  .info-close{width:100%;appearance:none;background:transparent;border:1px solid var(--line2);
+    border-radius:13px;color:#c7d7ec;font:inherit;font-size:15.5px;font-weight:700;
+    padding:14px;cursor:pointer;min-height:52px;margin-top:16px}
+  .info-close:active{transform:translateY(1px)}
   footer{margin-top:16px;text-align:center;color:var(--faint);font-size:12px;line-height:1.6;padding:0 8px}
 </style>
 </head>
@@ -256,7 +290,7 @@
 
   <section class="riskcalc" id="riskcalc" aria-label="Calculadora de risco" hidden>
     <div class="riskcalc-head">
-      <h2>CALCULADORA DE RISCO</h2>
+      <div class="headgroup"><h2>CALCULADORA DE RISCO</h2><button type="button" class="infobtn" data-info="calculadora" aria-haspopup="dialog" aria-label="Informação sobre a calculadora de risco">i</button></div>
       <button type="button" class="riskclose" id="risk-close" aria-label="Fechar calculadora de risco">×</button>
     </div>
     <div class="riskacct">
@@ -275,23 +309,23 @@
       </div>
     </div>
     <div class="riskrows" id="risk-rows"></div>
-    <p class="risknote" id="risk-note">Ocultos por omissão: com Valores Mostrados, o cálculo usa o saldo do snapshot do bot.</p>
-    <p class="riskwarn"><b>Só referência:</b> esta calculadora não altera os limites reais — margem máx. <b>3% do saldo por operação</b>, máx. 10 posições abertas, alavancagem até 10x. Linhas acima de 3% por trade continuam bloqueadas na app/bot.</p>
+    <p class="risknote" id="risk-note" hidden>Ocultos por omissão: com Valores Mostrados, o cálculo usa o saldo do snapshot do bot.</p>
+    <p class="riskwarn"><b>Só referência:</b> não altera o limite de <b>3% por operação</b>.</p>
   </section>
 
-  <div class="realacct" role="note" title="Dinheiro real. Nada executa sem veres o resumo e confirmares no bot.">
+  <div class="realacct" role="note">
     <span class="dot" aria-hidden="true"></span>
     <b>CONTA REAL · APEX</b><span>· confirma sempre no bot</span>
+    <button type="button" class="infobtn sm" data-info="contareal" aria-haspopup="dialog" aria-label="Informação sobre a conta real">i</button>
   </div>
 
   <div class="valuesbar">
-    <div class="vlabel"><b>Valores</b> · saldo, margem e PnL<span id="values-state">Ocultos por omissão (••••••)</span></div>
+    <div class="vlabel"><b>Valores</b> · saldo, margem e PnL <button type="button" class="infobtn sm" data-info="valores" aria-haspopup="dialog" aria-label="Informação sobre mostrar ou ocultar valores">i</button><span id="values-state">Ocultos por omissão (••••••)</span></div>
     <button type="button" class="switch" id="values-toggle" aria-pressed="false" aria-label="Mostrar ou ocultar saldo, margem e PnL">Ocultos</button>
   </div>
 
   <div class="outside" id="outside" hidden>
-    Estás a ver isto <b>fora do Telegram</b>. Para enviar a operação, abre esta Mini App dentro do
-    <b>@merencpe_BOT</b>. Podes preencher e ver o resumo, mas o envio só funciona lá dentro.
+    <b>Fora do Telegram:</b> podes preencher e ver o resumo; o envio só funciona no <b>@merencpe_BOT</b>.
   </div>
 
   <!-- TRADING -->
@@ -299,11 +333,11 @@
     <div class="card">
 
       <div class="formview" id="formview">
-        <h1>NOVA OPERAÇÃO</h1>
-        <p class="limits">Limites: margem até <b>3% do saldo</b> por operação · máx. <b>10 posições abertas</b> · alavancagem até <b>10x</b> · <b>SL obrigatório</b> · <b>TP opcional</b> (máx. 1)</p>
+        <div class="headrow"><h1>NOVA OPERAÇÃO</h1><button type="button" class="infobtn" data-info="limites" aria-haspopup="dialog" aria-label="Informação sobre os limites">i</button></div>
+        <p class="limits">Margem ≤ <b>3%</b> · máx. <b>10 posições</b> · até <b>10x</b> · <b>SL obrigatório</b></p>
 
         <div class="acctvalues" aria-label="Valores da conta Apex">
-          <h2>VALORES DA CONTA · APEX</h2>
+          <div class="headrow" style="margin-bottom:10px"><h2>VALORES DA CONTA · APEX</h2><button type="button" class="infobtn" data-info="conta" aria-haspopup="dialog" aria-label="Informação sobre os valores da conta">i</button></div>
           <div class="acctgrid">
             <div class="acctcell">
               <div class="acctlabel" id="acct-balance-label">Saldo / Equity</div>
@@ -326,13 +360,13 @@
               <div class="acctval risk"><span id="acct-risk">•••••• $</span><small id="acct-risk-sub">preenche o SL</small></div>
             </div>
           </div>
-          <p class="acctnote" id="acct-note">Ocultos por omissão. Carrega em Valores: Mostrados para veres saldo, disponível e os cálculos em USDT.</p>
+          <p class="acctnote" id="acct-note" hidden>Ocultos por omissão. Carrega em Valores: Mostrados para veres saldo, disponível e os cálculos em USDT.</p>
           <button type="button" class="acctbtn" id="acct-request" hidden>Pedir valores ao bot</button>
         </div>
 
         <form id="order-form" novalidate autocomplete="off">
           <div class="row">
-            <label for="symbol">Símbolo</label>
+            <div class="labelwrap"><label for="symbol">Símbolo</label><button type="button" class="infobtn" data-info="simbolo" aria-haspopup="dialog" aria-label="Informação sobre o símbolo">i</button></div>
             <div class="field">
               <input id="symbol" list="symbols" placeholder="Ex.: BTC" autocapitalize="characters" spellcheck="false" inputmode="text" />
             </div>
@@ -342,17 +376,16 @@
           <p class="err" id="err-symbol" hidden></p>
 
           <div class="row">
-            <label for="balancepct">% saldo Apex<small>conta real · máx. 3% / operação</small></label>
+            <div class="labelwrap"><label for="balancepct">% saldo Apex<small>conta real · máx. 3% / operação</small></label><button type="button" class="infobtn" data-info="saldo" aria-haspopup="dialog" aria-label="Informação sobre a percentagem do saldo">i</button></div>
             <div class="field">
               <input id="balancepct" class="unit-long" placeholder="2" inputmode="decimal" /><span class="unit">% saldo</span>
             </div>
           </div>
           <div class="chips" id="balancepct-chips" aria-label="Percentagens rápidas do saldo"></div>
-          <p class="fieldnote">% do saldo da conta real; com Valores Mostrados, a margem em USDT aparece em Valores da conta. Podes escrever outro valor até 3.</p>
           <p class="err" id="err-balancepct" hidden></p>
 
           <div class="row">
-            <label for="leverage">Alavancagem</label>
+            <div class="labelwrap"><label for="leverage">Alavancagem</label><button type="button" class="infobtn" data-info="alavancagem" aria-haspopup="dialog" aria-label="Informação sobre a alavancagem">i</button></div>
             <div class="field">
               <input id="leverage" placeholder="5" inputmode="decimal" /><span class="unit">x</span>
             </div>
@@ -361,15 +394,14 @@
           <p class="err" id="err-leverage" hidden></p>
 
           <div class="row">
-            <label for="ordervalue">Valor ordem Apex<small>% saldo × alavancagem</small></label>
+            <div class="labelwrap"><label for="ordervalue">Valor ordem Apex<small>% saldo × alavancagem</small></label><button type="button" class="infobtn" data-info="ordem" aria-haspopup="dialog" aria-label="Informação sobre o valor da ordem">i</button></div>
             <div class="field">
               <input id="ordervalue" class="unit-long" readonly value="0,00" tabindex="-1" aria-label="Valor da ordem Apex em percentagem do saldo, calculado automaticamente" /><span class="unit">% saldo</span>
             </div>
           </div>
-          <p class="fieldnote">Valor da ordem = margem × alavancagem. Em USDT aparece em Valores da conta com Valores Mostrados; o bot confirma com o saldo atual da Apex.</p>
 
           <div class="row">
-            <label for="tp">TP %<small>opcional</small></label>
+            <div class="labelwrap"><label for="tp">TP %<small>opcional</small></label><button type="button" class="infobtn" data-info="tp" aria-haspopup="dialog" aria-label="Informação sobre o Take Profit">i</button></div>
             <div class="field">
               <input id="tp" placeholder="Opcional — ex.: 2" inputmode="decimal" /><span class="unit">%</span>
             </div>
@@ -378,7 +410,7 @@
           <p class="err" id="err-tp" hidden></p>
 
           <div class="row">
-            <label for="sl">SL %<small>obrigatório</small></label>
+            <div class="labelwrap"><label for="sl">SL %<small>obrigatório</small></label><button type="button" class="infobtn" data-info="sl" aria-haspopup="dialog" aria-label="Informação sobre o Stop Loss">i</button></div>
             <div class="field">
               <input id="sl" placeholder="1" inputmode="decimal" /><span class="unit">%</span>
             </div>
@@ -390,12 +422,12 @@
             <button type="button" class="buy" id="btn-buy">BUY</button>
             <button type="button" class="sell" id="btn-sell">SELL</button>
           </div>
-          <p class="hint">BUY = LONG (ganha se subir) · SELL = SHORT (ganha se descer).<br>Vês sempre um resumo e confirmas no bot antes de qualquer execução real.</p>
+          <p class="hint">BUY = LONG · SELL = SHORT — confirmas no bot antes de executar.<button type="button" class="infobtn sm" data-info="direcao" aria-haspopup="dialog" aria-label="Informação sobre BUY e SELL">i</button></p>
         </form>
       </div>
 
       <div class="summary" id="summary" hidden>
-        <h1>CONFIRMAR OPERAÇÃO</h1>
+        <div class="headrow"><h1>CONFIRMAR OPERAÇÃO</h1><button type="button" class="infobtn" data-info="resumo" aria-haspopup="dialog" aria-label="Informação sobre a confirmação">i</button></div>
         <div class="sumtitle">
           <span class="sym" id="sum-symbol">BTCUSDT</span>
           <span class="dirbadge long" id="sum-dir">BUY · LONG</span>
@@ -410,9 +442,9 @@
           <div class="srow"><dt>Risco até ao stop</dt><dd class="risk" id="sum-risk">—</dd></div>
           <div class="srow"><dt>Ganho até ao TP</dt><dd class="gain" id="sum-gain">—</dd></div>
           <div class="srow"><dt>Risco / retorno</dt><dd id="sum-rr">—</dd></div>
-          <div class="srow"><dt>Operações abertas</dt><dd>Máx. 10<small>o bot bloqueia a 11.ª abertura · margem total máx. 30% do saldo (10 × 3%)</small></dd></div>
+          <div class="srow"><dt>Operações abertas</dt><dd>Máx. 10<small>o bot bloqueia a 11.ª abertura</small></dd></div>
         </dl>
-        <p class="hint">CONTA REAL: com Valores Mostrados, margem, valor da ordem e risco em USDT vêm do saldo do snapshot do bot; com Ocultos ficam mascarados. O bot confirma sempre com o saldo atual da Apex (saldo × percentagem) antes de executar. Valores aproximados, sem taxas nem slippage. Ao enviares, o bot mostra o resumo final e a operação só executa depois da tua confirmação lá; o bot verifica o saldo, o preço atual e o limite de 10 posições abertas antes de executar.</p>
+        <p class="hint"><b>Conta real:</b> nada executa sem confirmares no bot.<button type="button" class="infobtn sm" data-info="resumo" aria-haspopup="dialog" aria-label="Informação sobre a confirmação no bot">i</button></p>
         <button type="button" class="confirm long" id="btn-confirm">Enviar ao bot para confirmar</button>
         <button type="button" class="back" id="btn-back">Voltar e editar</button>
       </div>
@@ -423,12 +455,12 @@
   <!-- POSIÇÕES -->
   <section class="panel" id="panel-posicoes" role="tabpanel" aria-labelledby="tab-posicoes" hidden>
     <div class="card">
-      <h1>POSIÇÕES REAIS · APEX</h1>
+      <div class="headrow"><h1>POSIÇÕES REAIS · APEX</h1><button type="button" class="infobtn" data-info="posicoes" aria-haspopup="dialog" aria-label="Informação sobre as posições">i</button></div>
       <div id="pos-snapshot" hidden>
         <p class="snapmeta" id="snap-meta"></p>
         <div class="snapnotice" id="snap-notice" hidden></div>
         <div id="positions-list"></div>
-        <p class="snapnote" id="snap-actions-note">Fechar, BE, BE+ e Fechar 50% abrem a confirmação aqui na app. Só ao confirmares é que o pedido vai ao bot, onde dás a confirmação final.</p>
+        <p class="snapnote" id="snap-actions-note">Confirmação aqui na app · execução só após confirmares no bot.</p>
         <button type="button" class="primarybtn" id="btn-refresh-positions" style="margin-top:14px">
           Atualizar posições no bot
           <small>Fecha a Mini App e o bot responde com um snapshot novo</small>
@@ -437,13 +469,11 @@
       <div class="snapnotice" id="pos-notice" hidden></div>
       <div class="posstate" id="pos-empty" style="padding-top:6px">
         <b id="pos-empty-title">Sem snapshot do bot, não há posições para mostrar aqui.</b><br>
-        <span id="pos-explain">Abre esta Mini App pelo <b>/app</b> dentro do <b>@merencpe_BOT</b>: o bot gera um
-        snapshot assinado e os cartões das tuas posições reais aparecem neste separador — símbolo, PnL,
-        direção e alavancagem, margem, entrada, TP e SL — com os botões de gestão de cada posição:</span>
+        <span id="pos-explain">Abre pelo <b>/app</b> no <b>@merencpe_BOT</b> para veres os cartões aqui. Botões de gestão:</span>
         <div class="managechips" aria-label="Botões de gestão no bot">
           <span>Fechar</span><span>BE</span><span>BE+</span><span>Fechar 50%</span>
         </div>
-        Nada executa logo: cada botão mostra primeiro o resumo e só executa depois da tua confirmação.
+        Nada executa logo: confirmação primeiro.
       </div>
       <button type="button" class="primarybtn" id="btn-positions">
         Ver posições reais no bot
@@ -453,20 +483,17 @@
         Abrir o @merencpe_BOT
         <small>depois escreve /posicoes para veres as posições reais</small>
       </a>
-      <p class="hint"><span id="pos-values-hint">Valores ocultos por omissão: ao pedires as posições, o bot mascara saldo, margem e PnL. Só aparecem com Valores Mostrados.</span><br>
-      Limite do bot: máximo de <b>10 posições abertas</b> ao mesmo tempo.</p>
+      <p class="hint"><span id="pos-values-hint" hidden>Valores ocultos por omissão: ao pedires as posições, o bot mascara saldo, margem e PnL. Só aparecem com Valores Mostrados.</span>Máx. <b>10 posições abertas</b>.<button type="button" class="infobtn sm" data-info="posicoes" aria-haspopup="dialog" aria-label="Informação sobre as posições e os valores">i</button></p>
     </div>
   </section>
 
   <!-- HISTÓRICO -->
   <section class="panel" id="panel-historico" role="tabpanel" aria-labelledby="tab-historico" hidden>
     <div class="card">
-      <h1>HISTÓRICO</h1>
+      <div class="headrow"><h1>HISTÓRICO</h1><button type="button" class="infobtn" data-info="historico" aria-haspopup="dialog" aria-label="Informação sobre o histórico">i</button></div>
       <div class="posstate">
-        <b>O histórico também fica na conversa do bot.</b><br>
-        Esta página não lê dados da tua conta: as posições abertas vêm no snapshot
-        que o bot gera ao enviares <code>/app</code> no <b>@merencpe_BOT</b>. As fechadas
-        e os resumos de cada operação ficam registados na conversa do bot.
+        <b>Histórico na conversa do bot.</b><br>
+        Posições fechadas e resumos ficam registados lá.
         <a class="botbtn" href="https://t.me/merencpe_BOT" target="_blank" rel="noopener" style="text-align:center">
           Abrir o @merencpe_BOT
           <small>depois escreve /posicoes</small>
@@ -488,7 +515,18 @@
     </div>
   </div>
 
-  <footer>Rocky Trading · @merencpe_BOT · Conta real Apex<br>Sem chaves nesta página: as posições vêm num snapshot gerado pelo bot e a gestão confirma-se sempre na conversa. Saldo oculto por omissão, só com Valores Mostrados.</footer>
+  <div class="info-overlay" id="info-overlay" hidden>
+    <div class="info-sheet" role="dialog" aria-modal="true" aria-labelledby="info-title">
+      <div class="info-head">
+        <h2 id="info-title">Informação</h2>
+        <button type="button" class="riskclose" id="info-x" aria-label="Fechar informação">×</button>
+      </div>
+      <div class="info-body" id="info-body"></div>
+      <button type="button" class="info-close" id="info-close">Fechar</button>
+    </div>
+  </div>
+
+  <footer>Rocky Trading · @merencpe_BOT · Conta real Apex<button type="button" class="infobtn sm" data-info="seguranca" aria-haspopup="dialog" aria-label="Informação sobre segurança">i</button></footer>
 </div>
 
 <script>
@@ -1496,8 +1534,7 @@
       $("pos-botlink").hidden = false;
       $("pos-empty-title").textContent = "Sem snapshot do bot, não há posições para mostrar aqui.";
       $("pos-explain").innerHTML = "Abre esta Mini App pelo <b>/app</b> dentro do <b>@merencpe_BOT</b>: o bot gera um " +
-        "snapshot assinado e os cartões aparecem aqui, com a tua escolha Ocultos/Mostrados. Aqui fora não há " +
-        "snapshot, por isso o botão abaixo só abre o bot. Os botões de gestão de cada posição são:";
+        "snapshot e os cartões aparecem aqui. Botões de gestão:";
     } else {
       /* Dentro do Telegram sem snapshot: botão que pede as posições ao
          bot por sendData, com a escolha atual de valores — nunca o
@@ -1505,11 +1542,8 @@
       posBtn.hidden = false;
       $("pos-botlink").hidden = true;
       $("pos-empty-title").textContent = "Posições ainda não chegaram a esta abertura.";
-      $("pos-explain").innerHTML = "Ainda não chegou o snapshot das posições a esta abertura. Carrega no botão abaixo: " +
-        "o pedido vai ao <b>@merencpe_BOT</b> com a tua escolha de valores (" +
-        (showValues ? "<b>Mostrados</b>" : "<b>Ocultos</b>") + ") e o bot responde com um snapshot novo " +
-        "para abrires aqui os cartões das tuas posições reais — símbolo, PnL, direção e " +
-        "alavancagem, margem, entrada, TP e SL — com os botões de gestão de cada posição:";
+      $("pos-explain").innerHTML = "Carrega no botão abaixo: o pedido vai ao <b>@merencpe_BOT</b> com Valores " +
+        (showValues ? "<b>Mostrados</b>" : "<b>Ocultos</b>") + " e o bot responde com um snapshot novo. Botões de gestão:";
       posBtnSub.textContent = showValues
         ? "Pede as posições ao bot com saldo, margem e PnL visíveis"
         : "Pede as posições ao bot com valores ocultos";
@@ -1534,22 +1568,22 @@
     if (snapshotState === "ok") {
       $("values-state").textContent = showValues
         ? (snapshotHasValues()
-            ? "Visíveis em Trading e nos cartões de Posições"
-            : "Mostrados — a pedir snapshot com valores ao bot")
-        : "Ocultos em Trading e nos cartões de Posições (••••••)";
+            ? "Visíveis em Trading e Posições"
+            : "A pedir snapshot com valores…")
+        : "Ocultos (••••••)";
       $("pos-values-hint").textContent = showValues
         ? "Valores mostrados: saldo, margem e PnL visíveis em Trading e nos cartões."
         : "Valores ocultos por omissão: saldo, margem e PnL mascarados em toda a app (••••••).";
     } else if (!inTelegram) {
       $("values-state").textContent = (showValues ? "Mostrados" : "Ocultos") +
-        " — aplica-se ao pedido dentro do Telegram";
+        " — aplica-se dentro do Telegram";
       $("pos-values-hint").textContent = "A escolha " + (showValues ? "Mostrados" : "Ocultos") +
         " só é aplicada quando pedires as posições dentro do Telegram, pelo /app. " +
         "Por /posicoes, o bot usa a omissão dele: ocultos.";
     } else {
       $("values-state").textContent = showValues
-        ? "Mostrados — viaja com o pedido ao bot: saldo, margem e PnL visíveis"
-        : "Ocultos — viaja com o pedido ao bot (••••••)";
+        ? "Mostrados — viaja no pedido ao bot"
+        : "Ocultos — viaja no pedido ao bot";
       $("pos-values-hint").textContent = showValues
         ? "Valores mostrados: o pedido ao bot leva Mostrados e o snapshot vem com saldo, margem e PnL."
         : "Valores ocultos por omissão: o pedido ao bot leva Ocultos e saldo, margem e PnL vêm mascarados.";
@@ -1607,6 +1641,109 @@
       ev.preventDefault();
       try { tg.openTelegramLink("https://t.me/merencpe_BOT"); } catch(e){}
     }
+  });
+
+
+  /* ---------- Informação atrás do botão i ----------
+     Explicações longas fora do ecrã principal: tocar no i junto ao
+     rótulo abre esta folha curta; tocar fora, no ×, em Fechar ou Esc
+     fecha. Avisos críticos curtos continuam visíveis. As notas
+     dinâmicas (conta, calculadora, valores) são lidas dos elementos
+     escondidos que o resto do código já atualiza. */
+  var INFO = {
+    contareal: { title: "Conta real · Apex", body:
+      "<p><b>Dinheiro real.</b> Nada executa sem veres o resumo e confirmares no bot.</p>" +
+      "<p>Saldo oculto por omissão — só aparece com <b>Valores Mostrados</b>.</p>" },
+    valores: { title: "Valores: Ocultos / Mostrados", body:
+      "<p><b>Ocultos</b> (omissão): saldo, margem e PnL mascarados (••••••) em toda a app.</p>" +
+      "<p><b>Mostrados</b>: valores visíveis em Trading e nos cartões de Posições, a partir do snapshot do bot. A tua escolha viaja sempre no pedido ao bot.</p>" +
+      "<p>Se o snapshot veio mascarado ou sem a conta, ao ligares Mostrados a app pede um snapshot novo ao bot.</p>" },
+    limites: { title: "Limites da nova operação", body:
+      "<ul><li>Margem até <b>3% do saldo</b> por operação</li>" +
+      "<li>Máx. <b>10 posições abertas</b> (o bot bloqueia a 11.ª; margem total máx. 30% do saldo)</li>" +
+      "<li>Alavancagem até <b>10x</b></li>" +
+      "<li><b>SL obrigatório</b> · <b>TP opcional</b> (máx. 1)</li></ul>" },
+    conta: { title: "Valores da conta · Apex", body:
+      "<p>Saldo/equity e disponível vêm do <b>snapshot do bot</b>. A partir deles a app calcula:</p>" +
+      "<ul><li><b>Margem calculada</b> = % do saldo × saldo</li>" +
+      "<li><b>Valor da ordem</b> = margem × alavancagem</li>" +
+      "<li><b>Risco até ao SL</b> em USDT e % do saldo</li></ul>" +
+      "<p>Com Valores Ocultos fica tudo mascarado. O bot confirma sempre com o saldo atual da Apex antes de executar.</p>" },
+    simbolo: { title: "Símbolo", body:
+      "<p>Uma das <b>70 moedas do radar</b>. Escreve só a moeda (ex.: <b>BTC</b>) ou o par completo (BTCUSDT), ou usa os atalhos.</p>" },
+    saldo: { title: "% saldo Apex", body:
+      "<p>% do saldo da conta real usada como margem nesta operação — <b>máx. 3%</b>. Podes escrever outro valor até 3, ou usar 1% / 2% / 3%.</p>" +
+      "<p>Com <b>Valores Mostrados</b>, a margem em USDT aparece em <b>Valores da conta</b> (margem = saldo × percentagem). O bot confirma com o saldo atual antes de executar.</p>" },
+    alavancagem: { title: "Alavancagem", body:
+      "<p>De <b>1x a 10x</b>. Valor da ordem = margem × alavancagem.</p>" +
+      "<p>Quanto maior a alavancagem, mais perto fica a liquidação (distância aprox. 100 ÷ alavancagem %). Um SL demasiado largo para a alavancagem escolhida é bloqueado.</p>" },
+    ordem: { title: "Valor da ordem Apex", body:
+      "<p><b>Valor da ordem = margem × alavancagem.</b> Neste campo aparece em % do saldo.</p>" +
+      "<p>Em USDT aparece em <b>Valores da conta</b> com Valores Mostrados. O bot confirma com o saldo atual da Apex.</p>" },
+    tp: { title: "TP % — Take Profit (opcional)", body:
+      "<p>Alvo de lucro em % a favor da posição (máx. 1 TP). Ex.: 2 fecha em lucro se o preço andar 2% a teu favor.</p>" +
+      "<p>Vazio = <b>sem TP</b>: fechas manualmente.</p>" },
+    sl: { title: "SL % — Stop Loss (obrigatório)", body:
+      "<p>Perda máxima em % contra a posição. Ex.: 1 fecha em perda se o preço andar 1% contra ti.</p>" +
+      "<p>Se for demasiado largo para a alavancagem, a posição seria liquidada antes de o stop disparar — a app bloqueia.</p>" },
+    direcao: { title: "BUY / SELL", body:
+      "<p><b>BUY = LONG</b> — ganha se subir.<br><b>SELL = SHORT</b> — ganha se descer.</p>" +
+      "<p>Vês sempre um resumo e confirmas no bot antes de qualquer execução real.</p>" },
+    resumo: { title: "Confirmar operação", body:
+      "<p><b>Conta real.</b> Com Valores Mostrados, margem, valor da ordem e risco em USDT vêm do saldo do snapshot do bot; com Ocultos ficam mascarados.</p>" +
+      "<p>O bot confirma sempre com o saldo atual da Apex (saldo × percentagem), o preço atual e o limite de 10 posições abertas antes de executar. Valores aproximados, sem taxas nem slippage.</p>" +
+      "<p>Ao enviares, o bot mostra o resumo final e a operação só executa depois da tua confirmação lá.</p>" },
+    posicoes: { title: "Posições reais · Apex", body:
+      "<p>Os cartões vêm num <b>snapshot assinado gerado pelo bot</b> ao enviares <b>/app</b> no @merencpe_BOT: símbolo, PnL, direção e alavancagem, margem, entrada, atual, TP e SL.</p>" +
+      "<p><b>Fechar, BE, BE+ e Fechar 50%</b> abrem a confirmação aqui na app. Só ao confirmares é que o pedido vai ao bot, onde dás a confirmação final — nada executa logo.</p>" +
+      "<p>Máx. <b>10 posições abertas</b>. Atualizar pede um snapshot novo ao bot.</p>" },
+    historico: { title: "Histórico", body:
+      "<p>Esta página não lê dados da tua conta: as posições abertas vêm no snapshot que o bot gera ao enviares <b>/app</b> no @merencpe_BOT.</p>" +
+      "<p>As fechadas e os resumos de cada operação ficam registados na conversa do bot. Escreve <b>/posicoes</b> para as veres.</p>" },
+    calculadora: { title: "Calculadora de risco", body:
+      "<p>Divide o <b>% total para arriscar</b> por 1 até N trades (máx. 10) e mostra % e USDT por trade, a partir do saldo do snapshot do bot. PnL não realizado = soma das posições abertas do snapshot.</p>" +
+      "<p><b>Só referência:</b> não altera os limites reais — margem máx. <b>3% do saldo por operação</b>, máx. 10 posições abertas, alavancagem até 10x. Linhas acima de 3% por trade continuam bloqueadas na app/bot.</p>" },
+    seguranca: { title: "Segurança", body:
+      "<p>Sem chaves nesta página: as posições vêm num snapshot gerado pelo bot e a gestão confirma-se sempre na conversa.</p>" +
+      "<p>Saldo oculto por omissão, só com <b>Valores Mostrados</b>.</p>" }
+  };
+  var infoReturnFocus = null;
+  function escHtml(t){
+    return String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function openInfo(key, btn){
+    var info = INFO[key]; if (!info) return;
+    infoReturnFocus = btn || null;
+    $("info-title").textContent = info.title;
+    var body = info.body;
+    /* Estado atual, vindo das notas dinâmicas escondidas. */
+    var dyn = key === "conta" ? $("acct-note").textContent
+      : key === "calculadora" ? $("risk-note").textContent
+      : (key === "posicoes" || key === "valores") ? $("pos-values-hint").textContent
+      : "";
+    if (dyn) body += "<p>" + escHtml(dyn) + "</p>";
+    $("info-body").innerHTML = body;
+    $("info-overlay").hidden = false;
+    document.body.style.overflow = "hidden";
+    $("info-x").focus();
+    if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.selectionChanged(); } catch(e){} }
+  }
+  function closeInfo(){
+    $("info-overlay").hidden = true;
+    if ($("action-sheet").hidden) document.body.style.overflow = "";
+    if (infoReturnFocus) { try { infoReturnFocus.focus(); } catch(e){} infoReturnFocus = null; }
+  }
+  document.addEventListener("click", function(ev){
+    var b = ev.target && ev.target.closest ? ev.target.closest(".infobtn") : null;
+    if (b) openInfo(b.getAttribute("data-info"), b);
+  });
+  $("info-x").addEventListener("click", closeInfo);
+  $("info-close").addEventListener("click", closeInfo);
+  $("info-overlay").addEventListener("click", function(ev){
+    if (ev.target === this) closeInfo();
+  });
+  document.addEventListener("keydown", function(ev){
+    if (ev.key === "Escape" && !$("info-overlay").hidden) closeInfo();
   });
 
   renderValues();
