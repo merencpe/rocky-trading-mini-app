@@ -210,6 +210,11 @@
   .possym{font-size:15.5px;font-weight:800;letter-spacing:.02em}
   .pospnl{font-size:13px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   .pospnl.pos{color:#4ade80}.pospnl.neg{color:#ff7a7e}.pospnl.flat{color:var(--muted)}
+  .poshead-right{display:flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:0}
+  .posbadges{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}
+  .posbadge{display:inline-block;background:rgba(34,197,94,.18);border:1px solid rgba(74,222,128,.65);
+    color:#4ade80;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:800;
+    line-height:1.45;white-space:nowrap;font-variant-numeric:tabular-nums}
   .posdir{font-size:12px;font-weight:800;letter-spacing:.04em;margin:1px 0 5px}
   .posdir.long{color:#4ade80}.posdir.short{color:#ff7a7e}
   .posrows{font-size:12px;line-height:1.45;color:#c7d7ec;font-variant-numeric:tabular-nums}
@@ -2079,7 +2084,28 @@
     var amount = (showValues && pos.pnl !== null) ? fmtSigned(pos.pnl, 2) + " $" : "•••• $";
     pnl.textContent = pnlPct !== null
       ? amount + " / " + fmtSigned(pnlPct, 2) + "%" : amount;
-    head.appendChild(sym); head.appendChild(pnl); card.appendChild(head);
+    var headRight = document.createElement("div"); headRight.className = "poshead-right";
+    headRight.appendChild(pnl);
+    /* Selos verdes bem visíveis por baixo do PnL: fecho parcial já feito
+       (ex.: Já fechado 10%) e BE/BE+ quando aplicado. A linha de detalhe
+       em .posrows mantém-se. */
+    var badgeClosedPct = partialClosedOf(pos);
+    var badgeBe = beStateOf(pos);
+    if ((badgeClosedPct !== null && badgeClosedPct > 0.05) || badgeBe) {
+      var badges = document.createElement("div"); badges.className = "posbadges";
+      if (badgeClosedPct !== null && badgeClosedPct > 0.05) {
+        var bClosed = document.createElement("span"); bClosed.className = "posbadge";
+        bClosed.textContent = "Já fechado " + fmtPctValue(badgeClosedPct) + "%";
+        badges.appendChild(bClosed);
+      }
+      if (badgeBe) {
+        var bBe = document.createElement("span"); bBe.className = "posbadge";
+        bBe.textContent = badgeBe + " aplicado";
+        badges.appendChild(bBe);
+      }
+      headRight.appendChild(badges);
+    }
+    head.appendChild(sym); head.appendChild(headRight); card.appendChild(head);
 
     var dir = document.createElement("div");
     dir.className = "posdir " + (pos.direction === "LONG" ? "long" : "short");
