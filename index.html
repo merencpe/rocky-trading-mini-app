@@ -1693,6 +1693,21 @@
         tg.CloudStorage.setItem("rocky_partial_closed_v1", JSON.stringify(partialStore), function(){});
     } catch(e){}
   }
+  /* BE/BE+ já aplicado, lido do SL real face à entrada:
+     LONG: SL >= entrada = BE; SL >= entrada+0,10% = BE+.
+     SHORT: SL <= entrada = BE; SL <= entrada-0,10% = BE+. */
+  function beStateOf(pos){
+    if (pos.entry === null || pos.sl === null || !pos.entry) return null;
+    var tol = Math.abs(pos.entry) * 0.0002;
+    if (pos.direction === "LONG") {
+      if (pos.sl >= pos.entry * 1.001 - tol) return "BE+";
+      if (pos.sl >= pos.entry - tol) return "BE";
+    } else {
+      if (pos.sl <= pos.entry * 0.999 + tol) return "BE+";
+      if (pos.sl <= pos.entry + tol) return "BE";
+    }
+    return null;
+  }
   function recordPartial(pos, pctNow){
     var prev = partialClosedOf(pos) || 0;
     var total = prev + (100 - prev) * pctNow / 100;
@@ -1814,6 +1829,8 @@
       : "0% (sem fecho parcial registado)");
     sheetRow(rows, "Take Profit atual", priceOrDash(pos.tp));
     sheetRow(rows, "Stop Loss atual", priceOrDash(pos.sl));
+    var beState = beStateOf(pos);
+    sheetRow(rows, "Proteção", beState ? beState + " já aplicado" : "Sem BE/BE+ aplicado");
     if (action === "be")
       sheetRow(rows, "Novo Stop Loss", priceOrDash(pos.entry) + " (entrada)");
     else if (action === "be_plus")
@@ -2082,6 +2099,8 @@
     if (pos.mark !== null) row("Atual", fmtPrice(pos.mark) + " $");
     row("Take Profit", fmtPrice(pos.tp) + (pos.tp !== null ? " $" : ""));
     row("Stop Loss", fmtPrice(pos.sl) + (pos.sl !== null ? " $" : ""));
+    var beCard = beStateOf(pos);
+    if (beCard) row("Proteção", beCard + " já aplicado");
     var closedPct = partialClosedOf(pos);
     if (closedPct !== null && closedPct > 0.05)
       row("Já fechado", fmtPctValue(closedPct) + "% · fica " + fmtPctValue(100 - closedPct) + "%");
