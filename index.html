@@ -673,8 +673,8 @@
       <h2 id="sheet-title">Confirmar</h2>
       <p class="sheet-sub" id="sheet-sub"></p>
       <div class="pct-editor" id="pct-editor" hidden>
-        <label for="close-pct">Percentagem a fechar
-          <small>Escreve o valor conforme o mercado — por exemplo 20. Entre 1% e 99%; para fechar tudo usa o botão Fechar.</small>
+        <label for="close-pct"><span id="pct-editor-label">Percentagem a fechar</span>
+          <small id="pct-editor-help">Escreve o valor conforme o mercado — por exemplo 20. Entre 1% e 99%; para fechar tudo usa o botão Fechar.</small>
         </label>
         <div class="pct-field">
           <input id="close-pct" placeholder="Ex.: 20" inputmode="decimal" autocomplete="off"
@@ -2000,6 +2000,20 @@
     }
     return null;
   }
+  /* BE+ editável: a % escolhida é lucro PnL a proteger. Preço do SL =
+     entrada ± (%/alavancagem)% (LONG +, SHORT -). Ex.: BE+ 10% a 10X
+     sobe o SL 1% acima da entrada. O selo deriva a % protegida do SL
+     real, por isso mostra o valor escolhido depois de aplicado. */
+  function bePlusSlPrice(pos, pct){
+    if (!pos.entry || !pos.leverage || !isFinite(pct)) return null;
+    var move = pct / 100 / pos.leverage;
+    return pos.direction === "LONG" ? pos.entry * (1 + move) : pos.entry * (1 - move);
+  }
+  function protectedPnlPct(pos){
+    if (!pos.entry || pos.sl === null || !pos.leverage) return null;
+    var diff = pos.direction === "LONG" ? pos.sl - pos.entry : pos.entry - pos.sl;
+    return diff / pos.entry * 100 * pos.leverage;
+  }
   function recordPartial(pos, pctNow){
     var prev = partialClosedOf(pos) || 0;
     var total = prev + (100 - prev) * pctNow / 100;
@@ -2043,6 +2057,7 @@
      mostram sempre a percentagem escolhida; Confirmar só ativa com
      valor válido (e ligação ao bot). */
   function updateClosePctUI(){
+    if (pendingAction && pendingAction.action === "be_plus") return updateBePlusUI();
     if (!pendingAction || pendingAction.action !== "close_pct") return null;
     var input = $("close-pct"), raw = input.value.trim();
     var value = raw === "" ? NaN : parseNum(raw);
@@ -2083,6 +2098,42 @@
     }
     return valid ? value : null;
   }
+  function updateBePlusUI(){
+    var pos = pendingAction.pos;
+    var input = $("close-pct"), raw = input.value.trim();
+    var value = raw === "" ? NaN : parseNum(raw);
+    var sl = isFinite(value) ? bePlusSlPrice(pos, value) : null;
+    var curPnl = effectivePnlPct(pos);
+    var valid = isFinite(value) && value >= 0.1 && value <= 100 && sl !== null &&
+      (pos.mark === null || (pos.direction === "LONG" ? sl < pos.mark : sl > pos.mark));
+    pendingAction.bePlusPct = valid ? value : null;
+    var err = $("pct-error");
+    if (raw === "" || valid) { err.hidden = true; err.textContent = ""; input.classList.remove("invalid"); }
+    else {
+      err.textContent = (curPnl !== null && isFinite(value) && value >= curPnl)
+        ? "Essa % está acima do lucro atual (" + fmtPctValue(curPnl) + "% PnL): o SL ficaria além do preço atual. Escolhe menos."
+        : "Indica o lucro PnL a proteger, entre 0,1% e 100% — por exemplo 10.";
+      err.hidden = false; input.classList.add("invalid");
+    }
+    Array.prototype.forEach.call($("pct-chips").children, function(c){
+      c.classList.toggle("on", valid && parseFloat(c.getAttribute("data-pct")) === value);
+    });
+    var coin = pos.symbol.slice(0, -4);
+    $("sheet-title").textContent = valid
+      ? "BE+ " + fmtPctValue(value) + "% · " + coin : "Mover SL para BE+ · " + coin;
+    if (pendingAction.afterCell)
+      pendingAction.afterCell.textContent = valid
+        ? fmtPrice(sl) + " $ (protege +" + fmtPctValue(value) + "% PnL" +
+          (pos.leverage ? " · SL " + fmtPctValue(value / pos.leverage) + "% " +
+            (pos.direction === "LONG" ? "acima" : "abaixo") + " da entrada a " +
+            fmt(pos.leverage, pos.leverage % 1 ? 1 : 0) + "X" : "") + ")"
+        : "Escolhe a percentagem acima";
+    var confirmBtn = $("sheet-confirm");
+    if (!canAct()) { confirmBtn.disabled = true; confirmBtn.textContent = "Abre pelo /app no bot para enviar"; }
+    else if (valid) { confirmBtn.disabled = false; confirmBtn.textContent = "Confirmar: BE+ " + fmtPctValue(value) + "%"; }
+    else { confirmBtn.disabled = true; confirmBtn.textContent = "Escolhe a percentagem do BE+"; }
+    return valid ? value : null;
+  }
   $("close-pct").addEventListener("input", updateClosePctUI);
   Array.prototype.forEach.call($("pct-chips").children, function(c){
     c.addEventListener("click", function(){
@@ -2093,13 +2144,22 @@
   });
   function openActionSheet(pos, action, btn){
     var info = ACTION_INFO[action]; if (!info) return;
-    pendingAction = { pos: pos, action: action, closePct: null, afterCell: null };
+    pendingAction = { pos: pos, action: action, closePct: null, bePlusPct: null, afterCell: null };
     sheetReturnFocus = btn || null;
     /* Campo sempre em branco ao abrir Fechar %: o valor é escolhido
        no momento, conforme o mercado. */
-    $("pct-editor").hidden = action !== "close_pct";
+    $("pct-editor").hidden = action !== "close_pct" && action !== "be_plus";
+    $("pct-editor-label").textContent = action === "be_plus"
+      ? "Lucro PnL a proteger (BE+)" : "Percentagem a fechar";
+    $("pct-editor-help").textContent = action === "be_plus"
+      ? "Escolhe quanto lucro queres proteger — por exemplo 10. O SL sobe para garantir esse PnL (convertido pela alavancagem)."
+      : "Escreve o valor conforme o mercado — por exemplo 20. Entre 1% e 99%; para fechar tudo usa o botão Fechar.";
+    Array.prototype.forEach.call($("pct-chips").children, function(c, i){
+      var vals = action === "be_plus" ? [1, 2, 5, 10] : [20, 25, 50, 75];
+      c.setAttribute("data-pct", vals[i]); c.textContent = vals[i] + "%";
+    });
     $("close-pct").disabled = false;
-    $("close-pct").value = "";
+    $("close-pct").value = action === "be_plus" ? "10" : "";
     $("close-pct").classList.remove("invalid");
     $("pct-error").hidden = true; $("pct-error").textContent = "";
     $("sheet-title").textContent = info.label + " · " + pos.symbol.slice(0, -4);
@@ -2128,9 +2188,10 @@
     var beState = beStateOf(pos);
     /* Selo como no cartão: BE+ com fecho parcial lê-se "BE+ 10%"
        (a % é a já fechada), a verde; BE lê-se "BE 0,1%", a amarelo. */
-    if (beState === "BE+" && alreadyClosed !== null && alreadyClosed > 0.05)
+    var protPct = protectedPnlPct(pos);
+    if (beState === "BE+" && protPct !== null && protPct > 0.05)
       sheetRow(rows, "Proteção",
-        "BE+ " + fmtPctValue(alreadyClosed) + "% já aplicado", "gain");
+        "BE+ " + fmtPctValue(protPct) + "% já aplicado", "gain");
     else if (beState === "BE+")
       sheetRow(rows, "Proteção", "BE+ 0,1% já aplicado", "gain");
     else if (beState === "BE")
@@ -2140,11 +2201,7 @@
     if (action === "be")
       sheetRow(rows, "Novo Stop Loss", priceOrDash(pos.entry) + " (entrada)");
     else if (action === "be_plus")
-      sheetRow(rows, "Novo Stop Loss",
-        pos.entry !== null
-          ? (pos.direction === "LONG" ? "acima" : "abaixo") + " de " + fmtPrice(pos.entry) +
-            " $ (entrada + margem; o motor calcula o valor exato)"
-          : "entrada + margem (o motor calcula o valor exato)");
+      pendingAction.afterCell = sheetRow(rows, "Novo Stop Loss", "Escolhe a percentagem acima");
     else if (action === "close_pct")
       pendingAction.afterCell = sheetRow(rows, "Depois", "Escolhe a percentagem acima");
     else
@@ -2161,10 +2218,10 @@
       confirmBtn.textContent = "Abre pelo /app no bot para enviar";
     }
     $("sheet-note").textContent = sheetNoteText(false);
-    if (action === "close_pct") updateClosePctUI();
+    if (action === "close_pct" || action === "be_plus") updateClosePctUI();
     $("action-sheet").hidden = false;
     document.body.style.overflow = "hidden";
-    if (action === "close_pct") $("close-pct").focus();
+    if (action === "close_pct" || action === "be_plus") $("close-pct").focus();
     else $("sheet-cancel").focus();
     if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.impactOccurred("light"); } catch(e){} }
   }
@@ -2183,7 +2240,7 @@
   });
   $("sheet-confirm").addEventListener("click", function(){
     if (!pendingAction || !canAct()) return;
-    if (pendingAction.action === "close_pct" && updateClosePctUI() === null) {
+    if ((pendingAction.action === "close_pct" || pendingAction.action === "be_plus") && updateClosePctUI() === null) {
       $("close-pct").focus();
       return;
     }
@@ -2204,7 +2261,8 @@
       act.bulk
         ? { action: act.scope === "positive" ? "close_positive" : "close_all" }
         : { action: act.action, symbol: act.pos.symbol,
-            closePct: act.action === "close_pct" ? act.closePct : undefined },
+            closePct: act.action === "close_pct" ? act.closePct : undefined,
+            bePlusPct: act.action === "be_plus" ? act.bePlusPct : undefined },
       {
         label: label,
         fallback: function(){
@@ -2221,7 +2279,8 @@
             ? { type: "rocky_trading_close_all", scope: act.scope }
             : { type: "rocky_trading_position_action",
                 symbol: act.pos.symbol, action: act.action,
-                closePct: act.action === "close_pct" ? act.closePct : undefined };
+                closePct: act.action === "close_pct" ? act.closePct : undefined,
+                bePlusPct: act.action === "be_plus" ? act.bePlusPct : undefined };
           cancel.disabled = false;
           var sent = sendToBot(payload, btn, "A enviar ao bot…");
           if (!sent) return;
@@ -2435,7 +2494,7 @@
        já fechada); BE+ sem fecho parcial "BE+ 0,1% ✓"; BE amarelo
        "BE 0,1% ✓". Sem selo/linha "Já fechado" nem linha "Proteção"
        no cartão — a info de fecho parcial fica só na janela Fechar %. */
-    var badgeClosedPct = partialClosedOf(pos);
+    var badgeClosedPct = protectedPnlPct(pos);
     var badgeBe = beStateOf(pos);
     var hasClosed = badgeClosedPct !== null && badgeClosedPct > 0.05;
     var entryBadge = null;
