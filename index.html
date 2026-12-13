@@ -1831,9 +1831,12 @@
       (sheetPnlPct !== null ? " / " + fmtSigned(sheetPnlPct, 2) + "%" : ""),
       pnlRef === null || pnlRef === 0 ? "" : pnlRef > 0 ? "gain" : "risk");
     var alreadyClosed = partialClosedOf(pos);
-    sheetRow(rows, "Já fechado", alreadyClosed !== null && alreadyClosed > 0.05
-      ? fmtPctValue(alreadyClosed) + "% da posição inicial · fica " + fmtPctValue(100 - alreadyClosed) + "%"
-      : "0% (sem fecho parcial registado)");
+    /* Info de fecho parcial só na janela Fechar %, para não confundir
+       no cartão nem nas restantes janelas. */
+    if (action === "close_pct")
+      sheetRow(rows, "Já fechado", alreadyClosed !== null && alreadyClosed > 0.05
+        ? fmtPctValue(alreadyClosed) + "% da posição inicial · fica " + fmtPctValue(100 - alreadyClosed) + "%"
+        : "0% (sem fecho parcial registado)");
     sheetRow(rows, "Take Profit atual", priceOrDash(pos.tp));
     sheetRow(rows, "Stop Loss atual", priceOrDash(pos.sl));
     var beState = beStateOf(pos);
@@ -2098,39 +2101,32 @@
       ? amount + " / " + fmtSigned(pnlPct, 2) + "%" : amount;
     var headRight = document.createElement("div"); headRight.className = "poshead-right";
     headRight.appendChild(pnl);
-    /* Selos bem visíveis por baixo do PnL, como o Pedro pediu:
+    /* Selos por baixo do PnL só para BE/BE+ aplicado:
        - BE+ com fecho parcial: selo verde "BE+ 10%" (a % é a já fechada);
        - BE+ sem fecho parcial: selo verde "BE+ 0,1%";
-       - BE: selo amarelo "BE 0,1%";
-       - fecho parcial sem BE+: selo verde "Já fechado 10%".
-       A linha de detalhe em .posrows mantém-se. */
+       - BE: selo amarelo "BE 0,1%".
+       Sem selo nem linha "Já fechado" no cartão (confundia); a info de
+       fecho parcial fica só na janela Fechar %. */
     var badgeClosedPct = partialClosedOf(pos);
     var badgeBe = beStateOf(pos);
     var hasClosed = badgeClosedPct !== null && badgeClosedPct > 0.05;
-    if (hasClosed || badgeBe) {
+    if (badgeBe) {
       var badges = document.createElement("div"); badges.className = "posbadges";
       if (badgeBe === "BE+" && hasClosed) {
         var bBePlus = document.createElement("span"); bBePlus.className = "posbadge";
         bBePlus.textContent = "BE+ " + fmtPctValue(badgeClosedPct) + "%";
-        bBePlus.title = "BE+ aplicado · já fechado " + fmtPctValue(badgeClosedPct) + "%";
+        bBePlus.title = "BE+ aplicado";
         badges.appendChild(bBePlus);
-      } else {
-        if (hasClosed) {
-          var bClosed = document.createElement("span"); bClosed.className = "posbadge";
-          bClosed.textContent = "Já fechado " + fmtPctValue(badgeClosedPct) + "%";
-          badges.appendChild(bClosed);
-        }
-        if (badgeBe === "BE+") {
-          var bBePlusOnly = document.createElement("span"); bBePlusOnly.className = "posbadge";
-          bBePlusOnly.textContent = "BE+ 0,1%";
-          bBePlusOnly.title = "BE+ aplicado";
-          badges.appendChild(bBePlusOnly);
-        } else if (badgeBe === "BE") {
-          var bBeOnly = document.createElement("span"); bBeOnly.className = "posbadge be";
-          bBeOnly.textContent = "BE 0,1%";
-          bBeOnly.title = "BE aplicado";
-          badges.appendChild(bBeOnly);
-        }
+      } else if (badgeBe === "BE+") {
+        var bBePlusOnly = document.createElement("span"); bBePlusOnly.className = "posbadge";
+        bBePlusOnly.textContent = "BE+ 0,1%";
+        bBePlusOnly.title = "BE+ aplicado";
+        badges.appendChild(bBePlusOnly);
+      } else if (badgeBe === "BE") {
+        var bBeOnly = document.createElement("span"); bBeOnly.className = "posbadge be";
+        bBeOnly.textContent = "BE 0,1%";
+        bBeOnly.title = "BE aplicado";
+        badges.appendChild(bBeOnly);
       }
       headRight.appendChild(badges);
     }
@@ -2160,8 +2156,6 @@
       row("Proteção", "BE+ " + fmtPctValue(closedPct) + "% já aplicado");
     else if (beCard)
       row("Proteção", beCard + " 0,1% já aplicado");
-    if (closedPct !== null && closedPct > 0.05)
-      row("Já fechado", fmtPctValue(closedPct) + "% · fica " + fmtPctValue(100 - closedPct) + "%");
     card.appendChild(rows);
 
     var actions = document.createElement("div"); actions.className = "posactions";
