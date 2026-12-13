@@ -244,6 +244,16 @@
   .histmeta-line .long{color:#4ade80;font-weight:800}
   .histmeta-line .short{color:#ff7a7e;font-weight:800}
   #hist-content[hidden],#hist-empty[hidden]{display:none}
+  /* Resumo PnL em aberto: soma positivas / negativas / total */
+  .pnl-summary{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:0 0 8px}
+  .pnl-summary[hidden]{display:none}
+  .pnl-cell{border-radius:12px;padding:9px 10px;border:1px solid var(--line);background:#060f1e;min-width:0}
+  .pnl-cell.pos{background:rgba(34,197,94,.09);border-color:rgba(34,197,94,.4)}
+  .pnl-cell.neg{background:rgba(229,72,77,.09);border-color:rgba(229,72,77,.4)}
+  .pnl-cell .k{font-size:10.5px;letter-spacing:.08em;font-weight:700;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+  .pnl-cell .v{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:3px;line-height:1.35;overflow-wrap:anywhere}
+  .pnl-cell.pos .v{color:#4ade80}.pnl-cell.neg .v{color:#ff7a7e}
+  .pnl-cell.total .v.pos{color:#4ade80}.pnl-cell.total .v.neg{color:#ff7a7e}.pnl-cell.total .v.flat{color:var(--muted)}
   /* Fecho em massa: positivas (verde) / tudo (vermelho), sempre com confirmação */
   .bulk-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
   .bulk-actions[hidden]{display:none}
@@ -533,6 +543,20 @@
       <div id="pos-snapshot" hidden>
         <p class="snapmeta" id="snap-meta"></p>
         <div class="snapnotice" id="snap-notice" hidden></div>
+        <div class="pnl-summary" id="pnl-summary" aria-label="Soma do PnL das posições abertas" hidden>
+          <div class="pnl-cell pos">
+            <div class="k" id="pnl-pos-label">Positivas (0)</div>
+            <div class="v" id="pnl-pos-sum">•••• $</div>
+          </div>
+          <div class="pnl-cell neg">
+            <div class="k" id="pnl-neg-label">Negativas (0)</div>
+            <div class="v" id="pnl-neg-sum">•••• $</div>
+          </div>
+          <div class="pnl-cell total">
+            <div class="k" id="pnl-total-label">Total (0)</div>
+            <div class="v flat" id="pnl-total-sum">•••• $</div>
+          </div>
+        </div>
         <div class="bulk-actions" id="bulk-actions" hidden>
           <button type="button" class="bulk-btn positive" id="btn-close-positive" disabled>
             Fechar POSITIVAS <span class="bulk-count" id="bulk-positive-count">(0)</span><small id="bulk-positive-sub">sem posições positivas</small>
@@ -1810,10 +1834,17 @@
      envia {type:"rocky_trading_close_all", scope:"positive"|"all"}
      ao bot, que revalida as posições atuais e pede a confirmação
      final na conversa antes de executar. */
-  function isPositive(pos){
+  function pnlRefOf(pos){
     var pct = effectivePnlPct(pos);
-    if (pct !== null) return pct > 0;
-    return pos.pnl !== null && pos.pnl > 0;
+    return pct !== null ? pct : pos.pnl;
+  }
+  function isPositive(pos){
+    var ref = pnlRefOf(pos);
+    return ref !== null && ref > 0;
+  }
+  function isNegative(pos){
+    var ref = pnlRefOf(pos);
+    return ref !== null && ref < 0;
   }
   function bulkPositions(scope){
     if (snapshotState !== "ok" || !snapshot) return [];
@@ -1821,29 +1852,70 @@
       ? snapshot.positions.filter(isPositive)
       : snapshot.positions.slice();
   }
+  /* Soma do PnL de um grupo de posições abertas (positivas, negativas
+     ou total): em $ e em % (soma dos PnL % de cada posição). Só soma
+     quando todas as posições do grupo trazem o valor — uma soma
+     parcial enganava; sem dados completos fica null e mostra-se
+     mascarado. Grupo vazio soma zero. */
+  function sumPnl(list){
+    var usd = 0, pct = 0, usdOk = true, pctOk = true;
+    list.forEach(function(pos){
+      if (pos.pnl === null) usdOk = false; else usd += pos.pnl;
+      var p = effectivePnlPct(pos);
+      if (p === null) pctOk = false; else pct += p;
+    });
+    return { usd: usdOk ? usd : null, pct: pctOk ? pct : null };
+  }
+  /* VER mostra a soma em $; Ocultos mascara o $ (•••• $) e mantém a
+     soma em % visível, igual aos cartões: •••• $ / +85,32%. */
+  function fmtPnlSum(sum){
+    var amount = (showValues && sum.usd !== null)
+      ? fmtSigned(sum.usd, 2) + " $" : "•••• $";
+    return sum.pct !== null
+      ? amount + " / " + fmtSigned(sum.pct, 2) + "%" : amount;
+  }
   function updateBulkButtons(){
     var box = $("bulk-actions"), posBtn = $("btn-close-positive"),
         allBtn = $("btn-close-all");
-    var total = (snapshotState === "ok" && snapshot) ? snapshot.positions.length : 0;
-    var positives = bulkPositions("positive").length;
+    var all = (snapshotState === "ok" && snapshot) ? snapshot.positions : [];
+    var total = all.length;
+    var posList = all.filter(isPositive), negList = all.filter(isNegative);
+    var positives = posList.length, negatives = negList.length;
+    var posSum = sumPnl(posList), negSum = sumPnl(negList), totalSum = sumPnl(all);
     box.hidden = total === 0;
     posBtn.disabled = positives === 0;
     allBtn.disabled = total === 0;
-    /* Contagem no próprio botão: verde = POSITIVAS (n.º de positivas
-       abertas), com o total de abertas no texto pequeno; vermelho =
-       total abertas (ex.: Fechar tudo (10)). */
+    /* Resumo acima dos botões: soma das positivas, das negativas e
+       total em aberto, com a contagem de cada grupo. */
+    $("pnl-summary").hidden = total === 0;
+    $("pnl-pos-label").textContent = "Positivas (" + positives + ")";
+    $("pnl-neg-label").textContent = "Negativas (" + negatives + ")";
+    $("pnl-total-label").textContent = "Total (" + total + ")";
+    $("pnl-pos-sum").textContent = fmtPnlSum(posSum);
+    $("pnl-neg-sum").textContent = fmtPnlSum(negSum);
+    var totalEl = $("pnl-total-sum");
+    totalEl.textContent = fmtPnlSum(totalSum);
+    var totalRef = totalSum.pct !== null ? totalSum.pct : totalSum.usd;
+    totalEl.className = "v " + (totalRef === null || totalRef === 0
+      ? "flat" : totalRef > 0 ? "pos" : "neg");
+    /* Contagem e soma no próprio botão: verde = POSITIVAS (n.º de
+       positivas abertas) com a soma do PnL delas (ex.: 8 positivas,
+       soma +10,00 $); vermelho = total abertas com a soma total. */
     $("bulk-positive-count").textContent = "(" + positives + ")";
     $("bulk-all-count").textContent = "(" + total + ")";
     posBtn.setAttribute("aria-label",
-      "Fechar positivas (" + positives + " de " + total + " posições abertas)");
+      "Fechar positivas (" + positives + " de " + total + " posições abertas), soma PnL " +
+      fmtPnlSum(posSum));
     allBtn.setAttribute("aria-label",
-      "Fechar tudo (" + total + (total === 1 ? " posição aberta" : " posições abertas") + ")");
+      "Fechar tudo (" + total + (total === 1 ? " posição aberta" : " posições abertas") +
+      "), soma PnL total " + fmtPnlSum(totalSum));
     $("bulk-positive-sub").textContent = positives === 0
       ? "sem posições positivas · " + total + " abertas"
-      : "de " + total + (total === 1 ? " posição aberta" : " posições abertas");
+      : "soma " + fmtPnlSum(posSum) + " · de " + total +
+        (total === 1 ? " posição aberta" : " posições abertas");
     $("bulk-all-sub").textContent = total === 0
       ? "sem posições abertas"
-      : "positivas e negativas";
+      : "total " + fmtPnlSum(totalSum) + " · positivas e negativas";
   }
   function openBulkSheet(scope, btn){
     var list = bulkPositions(scope);
@@ -1862,13 +1934,19 @@
         ", positivas e negativas.";
     var rows = $("sheet-rows"); rows.innerHTML = "";
     sheetRow(rows, "Posições a fechar", String(list.length));
+    var bulkSum = sumPnl(list);
+    var bulkRef = bulkSum.pct !== null ? bulkSum.pct : bulkSum.usd;
+    sheetRow(rows, isPos ? "Soma PnL positivas" : "Soma PnL total",
+      fmtPnlSum(bulkSum),
+      bulkRef === null || bulkRef === 0 ? "" : bulkRef > 0 ? "gain" : "risk");
     list.forEach(function(pos){
       var pct = effectivePnlPct(pos);
       var pnlRef = pct !== null ? pct : pos.pnl;
       sheetRow(rows,
         pos.symbol.slice(0, -4) + " · " + pos.direction +
           (pos.leverage !== null ? " " + fmt(pos.leverage, pos.leverage % 1 ? 1 : 0) + "X" : ""),
-        pct !== null ? fmtSigned(pct, 2) + "%" : "PnL % —",
+        ((showValues && pos.pnl !== null) ? fmtSigned(pos.pnl, 2) + " $" : "•••• $") +
+          (pct !== null ? " / " + fmtSigned(pct, 2) + "%" : ""),
         pnlRef === null || pnlRef === 0 ? "" : pnlRef > 0 ? "gain" : "risk");
     });
     var confirmBtn = $("sheet-confirm");
@@ -2339,7 +2417,7 @@
     posicoes: { title: "Posições reais · Apex", body:
       "<p>Os cartões vêm num <b>snapshot assinado gerado pelo bot</b> ao enviares <b>/app</b> no @merencpe_BOT: símbolo, PnL, direção e alavancagem, margem, entrada, atual, TP e SL.</p>" +
       "<p><b>Fechar, BE, BE+ e Fechar %</b> abrem a confirmação aqui na app. Em <b>Fechar %</b> o campo vem em branco: escreves a percentagem conforme o mercado (por exemplo 20, entre 1% e 99%) ou usas os atalhos 20/25/50/75. Só ao confirmares é que o pedido vai ao bot, onde dás a confirmação final — nada executa logo.</p>" +
-      "<p><b>Fechar todas positivas</b> (verde) fecha só as posições com PnL positivo; <b>Fechar tudo</b> (vermelho) fecha positivas e negativas. Os dois pedem sempre a confirmação adicional <b>“Tem a certeza de que queres fechar…?”</b>, com os símbolos afetados e o PnL % de cada um, antes de o pedido ir ao bot.</p>" +
+      "<p><b>Fechar todas positivas</b> (verde) fecha só as posições com PnL positivo; <b>Fechar tudo</b> (vermelho) fecha positivas e negativas. Acima dos botões vês a <b>soma do PnL das positivas, das negativas e o total</b> em aberto — em $ com Valores Mostrados; com Ocultos, o $ fica mascarado (•••• $) e aparece a soma em %. Os dois pedem sempre a confirmação adicional <b>“Tem a certeza de que queres fechar…?”</b>, com os símbolos afetados e o PnL de cada um, antes de o pedido ir ao bot.</p>" +
       "<p>Máx. <b>10 posições abertas</b>. Atualizar pede um snapshot novo ao bot.</p>" },
     historico: { title: "Histórico", body:
       "<p>As operações fechadas vêm no <b>snapshot que o bot gera</b> ao enviares <b>/app</b> no @merencpe_BOT: resultado total, quantas ganhaste e perdeste (e quanto), e cada operação com símbolo, direção, data e PnL.</p>" +
