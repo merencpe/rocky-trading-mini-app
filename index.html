@@ -1278,7 +1278,9 @@
       tp: snapNum(pick(p, ["tp","takeProfit","takeProfitPrice","tpPrice"])),
       sl: snapNum(pick(p, ["sl","stopLoss","stopLossPrice","slPrice"])),
       pnl: snapNum(pick(p, ["pnl","pnlUsd","unrealizedPnl","profit","lucro"])),
-      pnlPct: snapNum(pick(p, ["pnlPct","pnlPercent","pnlPercentage","roe","roi"]))
+      pnlPct: snapNum(pick(p, ["pnlPct","pnlPercent","pnlPercentage","roe","roi"])),
+      partialClosedPct: snapNum(pick(p, ["partialClosedPct","closedPct","alreadyClosedPct"])),
+      size: size
     };
   }
 
@@ -1669,6 +1671,44 @@
      fecha a Mini App (limitação do Telegram), por isso a confirmação
      final e a execução continuam a ser no bot, como antes. */
   var pendingAction = null, sheetReturnFocus = null;
+  /* Registo de fechos parciais por posição (só símbolo/direção/entrada/%,
+     sem valores nem segredos) no CloudStorage do Telegram, para não
+     esquecer que uma moeda já fechou 20% e outra 30%. O backend pode
+     trazer partialClosedPct calculado da Apex; usa-se o maior dos dois. */
+  var partialStore = {};
+  function partialKey(pos){
+    return pos.symbol + "|" + pos.direction + "|" +
+      (pos.entry !== null ? Number(pos.entry).toPrecision(10) : "?");
+  }
+  function partialClosedOf(pos){
+    var rec = partialStore[partialKey(pos)];
+    var stored = rec && isFinite(rec.pct) ? rec.pct : null;
+    var vals = [pos.partialClosedPct, stored].filter(function(v){ return v !== null && isFinite(v); });
+    if (!vals.length) return null;
+    return Math.min(99.99, Math.max(0, Math.max.apply(null, vals)));
+  }
+  function savePartialStore(){
+    try {
+      if (tg && tg.CloudStorage && tg.CloudStorage.setItem)
+        tg.CloudStorage.setItem("rocky_partial_closed_v1", JSON.stringify(partialStore), function(){});
+    } catch(e){}
+  }
+  function recordPartial(pos, pctNow){
+    var prev = partialClosedOf(pos) || 0;
+    var total = prev + (100 - prev) * pctNow / 100;
+    partialStore[partialKey(pos)] = { pct: total, at: Date.now() };
+    savePartialStore();
+    return total;
+  }
+  try {
+    if (tg && tg.CloudStorage && tg.CloudStorage.getItem)
+      tg.CloudStorage.getItem("rocky_partial_closed_v1", function(err, value){
+        if (!err && value) {
+          try { partialStore = JSON.parse(value) || {}; } catch(e){ partialStore = {}; }
+          if (typeof renderSnapshot === "function") renderSnapshot();
+        }
+      });
+  } catch(e){}
   var ACTION_INFO = {
     close:    { label: "Fechar posição",      verb: "Fechar 100%", cls: "close",
                 sub: "Fecha a posição inteira ao preço de mercado." },
@@ -1714,10 +1754,15 @@
     $("sheet-title").textContent = valid
       ? "Fechar " + fmtPctValue(value) + "% · " + coin
       : "Fechar % · " + coin;
-    if (pendingAction.afterCell)
+    if (pendingAction.afterCell) {
+      var prevClosed = partialClosedOf(pendingAction.pos) || 0;
+      var totalClosed = prevClosed + (100 - prevClosed) * value / 100;
       pendingAction.afterCell.textContent = valid
-        ? fmtPctValue(value) + "% fechado · " + fmtPctValue(100 - value) + "% fica com o TP/SL atuais"
+        ? "Fecha agora " + fmtPctValue(value) + "% do restante · total já fechado " +
+          fmtPctValue(totalClosed) + "% · fica " + fmtPctValue(100 - totalClosed) +
+          "% da posição inicial"
         : "Escolhe a percentagem acima";
+    }
     var confirmBtn = $("sheet-confirm");
     if (!canSendData) {
       confirmBtn.disabled = true;
@@ -1763,6 +1808,10 @@
       ((showValues && pos.pnl !== null) ? fmtSigned(pos.pnl, 2) + " $" : "•••• $") +
       (sheetPnlPct !== null ? " / " + fmtSigned(sheetPnlPct, 2) + "%" : ""),
       pnlRef === null || pnlRef === 0 ? "" : pnlRef > 0 ? "gain" : "risk");
+    var alreadyClosed = partialClosedOf(pos);
+    sheetRow(rows, "Já fechado", alreadyClosed !== null && alreadyClosed > 0.05
+      ? fmtPctValue(alreadyClosed) + "% da posição inicial · fica " + fmtPctValue(100 - alreadyClosed) + "%"
+      : "0% (sem fecho parcial registado)");
     sheetRow(rows, "Take Profit atual", priceOrDash(pos.tp));
     sheetRow(rows, "Stop Loss atual", priceOrDash(pos.sl));
     if (action === "be")
@@ -1829,6 +1878,11 @@
           closePct: pendingAction.action === "close_pct" ? pendingAction.closePct : undefined };
     var sent = sendToBot(payload, this, "A enviar ao bot…");
     if (!sent) return;
+    if (!pendingAction.bulk && pendingAction.action === "close_pct")
+      recordPartial(pendingAction.pos, pendingAction.closePct);
+    if (!pendingAction.bulk && pendingAction.action === "close") {
+      delete partialStore[partialKey(pendingAction.pos)]; savePartialStore();
+    }
     /* Se a app não fechar (ponte não repassada), sendToBot repõe o
        botão e avisa; fechar a folha passado esse tempo para se ver o aviso. */
     setTimeout(function(){
@@ -2028,6 +2082,9 @@
     if (pos.mark !== null) row("Atual", fmtPrice(pos.mark) + " $");
     row("Take Profit", fmtPrice(pos.tp) + (pos.tp !== null ? " $" : ""));
     row("Stop Loss", fmtPrice(pos.sl) + (pos.sl !== null ? " $" : ""));
+    var closedPct = partialClosedOf(pos);
+    if (closedPct !== null && closedPct > 0.05)
+      row("Já fechado", fmtPctValue(closedPct) + "% · fica " + fmtPctValue(100 - closedPct) + "%");
     card.appendChild(rows);
 
     var actions = document.createElement("div"); actions.className = "posactions";
