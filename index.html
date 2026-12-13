@@ -95,7 +95,9 @@
   /* Estado do pedido confirmado na app (fila bridge) */
   .proposalstate{margin-top:8px;display:flex;align-items:center;gap:7px;
     background:rgba(247,201,72,.08);border:1px solid rgba(247,201,72,.45);
-    border-radius:11px;padding:8px 11px;font-size:12.5px;line-height:1.35}
+    border-radius:11px;padding:8px 11px;font-size:12.5px;line-height:1.35;
+    opacity:1;transition:opacity .6s ease}
+  .proposalstate.fading{opacity:0}
   .proposalstate[hidden]{display:none}
   .proposalstate .dot{width:7px;height:7px;border-radius:50%;background:var(--amber);flex:none}
   .proposalstate b{color:#f7c948;letter-spacing:.05em;font-size:11.5px;flex:none}
@@ -1775,13 +1777,39 @@
      nunca executa). Depois de confirmado na fila, nunca há reserva:
      seria duplicar a operação. */
   var bridgeInFlight = false;
+  var proposalStateTimer = null, proposalStateFadeTimer = null;
   function setProposalState(state, text){
     var box = $("proposal-state"), el = $("proposal-state-text");
     if (!box || !el) return;
+    /* Um estado novo cancela qualquer desaparecimento agendado:
+       nunca esconder uma mensagem mais recente nem um estado
+       importante (em curso / erro só saem quando forem substituídos). */
+    if (proposalStateTimer) { clearTimeout(proposalStateTimer); proposalStateTimer = null; }
+    if (proposalStateFadeTimer) { clearTimeout(proposalStateFadeTimer); proposalStateFadeTimer = null; }
+    box.classList.remove("fading");
     box.setAttribute("data-state", state);
     el.textContent = text;
     box.hidden = !text;
     if (text) { try { box.scrollIntoView({ block: "nearest" }); } catch(e){} }
+    /* Só o resultado concluído (ok) desaparece sozinho: 10 segundos
+       visível, depois fade de 0,6s e esconde apenas esta caixa. */
+    if (state === "ok" && text) {
+      var shownText = text;
+      proposalStateTimer = setTimeout(function(){
+        proposalStateTimer = null;
+        if (box.hidden || box.getAttribute("data-state") !== "ok" ||
+            el.textContent !== shownText) return;
+        box.classList.add("fading");
+        proposalStateFadeTimer = setTimeout(function(){
+          proposalStateFadeTimer = null;
+          if (box.getAttribute("data-state") !== "ok" ||
+              el.textContent !== shownText) { box.classList.remove("fading"); return; }
+          box.hidden = true;
+          box.classList.remove("fading");
+          el.textContent = "";
+        }, 600);
+      }, 10000);
+    }
   }
   function backendPost(path, payload, timeoutMs){
     var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
