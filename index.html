@@ -411,8 +411,8 @@
         <input id="risk-total" value="10" inputmode="decimal" aria-label="Percentagem total para arriscar" />
       </div>
       <div>
-        <label for="risk-trades">Máx. trades (até 10)</label>
-        <input id="risk-trades" value="5" inputmode="numeric" aria-label="Número máximo de trades, até 10" />
+        <label for="risk-trades">Máx. trades (até 15)</label>
+        <input id="risk-trades" value="5" inputmode="numeric" aria-label="Número máximo de trades, até 15" />
       </div>
     </div>
     <div class="riskrows" id="risk-rows"></div>
@@ -451,7 +451,7 @@
 
       <div class="formview" id="formview">
         <div class="headrow"><h1>NOVA OPERAÇÃO</h1><button type="button" class="infobtn" data-info="limites" aria-haspopup="dialog" aria-label="Informação sobre os limites">i</button></div>
-        <p class="limits">Margem ≤ <b>3%</b> · máx. <b>10 posições</b> · até <b>10x</b> · <b>SL obrigatório</b></p>
+        <p class="limits">Margem ≤ <b>3%</b> · máx. <b>15 posições</b> · até <b>10x</b> · <b>SL obrigatório</b></p>
 
         <div class="acctvalues" aria-label="Valores da conta Apex">
           <div class="headrow" style="margin-bottom:10px"><h2>VALORES DA CONTA · APEX</h2><button type="button" class="infobtn" data-info="conta" aria-haspopup="dialog" aria-label="Informação sobre os valores da conta">i</button></div>
@@ -622,7 +622,7 @@
         Abrir o @merencpe_BOT
         <small>depois escreve /posicoes para veres as posições reais</small>
       </a>
-      <p class="hint"><span id="pos-values-hint" hidden>Valores ocultos por omissão: ao pedires as posições, o bot mascara saldo, margem e PnL. Só aparecem com Valores Mostrados.</span>Máx. <b>10 posições abertas</b>.<button type="button" class="infobtn sm" data-info="posicoes" aria-haspopup="dialog" aria-label="Informação sobre as posições e os valores">i</button></p>
+      <p class="hint"><span id="pos-values-hint" hidden>Valores ocultos por omissão: ao pedires as posições, o bot mascara saldo, margem e PnL. Só aparecem com Valores Mostrados.</span>Máx. <b>15 posições abertas</b>.<button type="button" class="infobtn sm" data-info="posicoes" aria-haspopup="dialog" aria-label="Informação sobre as posições e os valores">i</button></p>
     </div>
   </section>
 
@@ -720,7 +720,7 @@
 
   /* 40 moedas aprovadas para operar */
   var COINS = ["BTC","ETH","SOL","XRP","BNB","DOGE","ADA","LINK","AVAX","NEAR","LTC","SUI","APT","ARB","FIL","ENS","WIF","HBAR","POL","VIRTUAL","AAVE","HYPE","ZEC","TRX","1000PEPE","MON","UNI","PUMP","ENA","WLD","BCH","LIT","XPL","WLFI","TAO","XLM","CASHCAT","ONDO","JUP","OP"];
-  var MAX_BALANCE_PCT = 3, MAX_LEV = 10, MAX_OPEN_POSITIONS = 10;
+  var MAX_BALANCE_PCT = 3, MAX_LEV = 10, MAX_OPEN_POSITIONS = 15;
 
   var tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
   /* Deteção do Telegram e recolha de parâmetros de TODOS os canais onde
@@ -1137,7 +1137,7 @@
     /* Confirmação na app pela fila bridge; reserva pelo bot só se a
        sessão/backend não estiver disponível (ver submitBridgeProposal).
        Margem = saldo × balancePct / 100, derivada no motor a partir do
-       saldo atual; máx. 10 posições abertas revalidado ao executar. */
+       saldo atual; máx. 15 posições abertas revalidado ao executar. */
     submitBridgeProposal({
       action: "open",
       symbol: pending.coin + "USDT",
@@ -1604,7 +1604,7 @@
     }
   }
   /* Calculadora de risco (lâmpada no topo): divide o % total para
-     arriscar por 1..N trades (N até 10) e mostra % e USDT por trade a
+     arriscar por 1..N trades (N até 15) e mostra % e USDT por trade a
      partir do saldo do snapshot. Só referência: não altera o limite
      real de 3% de margem por operação nem o sendData. Ocultos mascara
      saldo, disponível, PnL e USDT; as % são do utilizador e ficam. */
@@ -1635,7 +1635,7 @@
     var total = parseNum($("risk-total").value);
     var tradesRaw = parseNum($("risk-trades").value);
     var trades = isFinite(tradesRaw)
-      ? Math.min(10, Math.max(1, Math.round(tradesRaw))) : 5;
+      ? Math.min(15, Math.max(1, Math.round(tradesRaw))) : 5;
     var rows = $("risk-rows");
     rows.innerHTML = "";
     if (!isFinite(total) || total <= 0) {
@@ -3019,7 +3019,7 @@
       "<p>Se o snapshot veio mascarado ou sem a conta, ao ligares Mostrados a app pede um snapshot novo ao bot.</p>" },
     limites: { title: "Limites da nova operação", body:
       "<ul><li>Margem até <b>3% do saldo</b> por operação</li>" +
-      "<li>Máx. <b>10 posições abertas</b> (a 11.ª abertura é bloqueada; margem total máx. 30% do saldo)</li>" +
+      "<li>Máx. <b>15 posições abertas</b> (a 16.ª abertura é bloqueada; margem total máx. 45% do saldo)</li>" +
       "<li>Alavancagem até <b>10x</b></li>" +
       "<li><b>SL obrigatório</b> · <b>TP opcional</b> (máx. 1)</li></ul>" },
     conta: { title: "Valores da conta · Apex", body:
@@ -3050,20 +3050,20 @@
       "<p>Vês sempre um resumo e confirmas aqui na app antes de qualquer execução real. O pedido entra na fila segura e vês o estado (na fila / a executar / concluído) sem a Mini App fechar; pode demorar ~1 minuto. Só se o backend não estiver disponível é que vai pelo bot, como reserva.</p>" },
     resumo: { title: "Confirmar operação", body:
       "<p><b>Conta real.</b> Com Valores Mostrados, margem, valor da ordem e risco em USDT vêm do saldo do snapshot do bot; com Ocultos ficam mascarados.</p>" +
-      "<p>O motor confirma sempre com o saldo atual da Apex (saldo × percentagem), o preço atual e o limite de 10 posições abertas antes de executar. Valores aproximados, sem taxas nem slippage.</p>" +
+      "<p>O motor confirma sempre com o saldo atual da Apex (saldo × percentagem), o preço atual e o limite de 15 posições abertas antes de executar. Valores aproximados, sem taxas nem slippage.</p>" +
       "<p>Ao confirmares aqui, o pedido entra na fila segura e o motor revalida saldo, preço e limite de posições antes de executar. Acompanhas o estado na app; não repitas enquanto estiver em curso.</p>" },
     posicoes: { title: "Posições reais · Apex", body:
       "<p>Os cartões vêm num <b>snapshot assinado gerado pelo bot</b> ao enviares <b>/app</b> no @merencpe_BOT: símbolo, PnL, direção e alavancagem, margem, entrada, atual, TP e SL.</p>" +
       "<p><b>Fechar, BE, BE+ e Fechar %</b> abrem a confirmação aqui na app. Em <b>Fechar %</b> o campo vem em branco: escreves a percentagem conforme o mercado (por exemplo 20, entre 1% e 99%) ou usas os atalhos 20/25/50/75. Ao confirmares aqui na app, o pedido entra na fila segura e vês o estado sem a Mini App fechar — nada executa sem essa confirmação.</p>" +
       "<p><b>Fechar todas positivas</b> (verde) fecha só as posições com PnL positivo; <b>Fechar tudo</b> (vermelho) fecha positivas e negativas. Acima dos botões vês a <b>soma do PnL das positivas, das negativas e o total</b> em aberto — em $ com Valores Mostrados; com Ocultos, o $ fica mascarado (•••• $) e aparece a soma em %. Os dois pedem sempre a confirmação adicional <b>“Tem a certeza de que queres fechar…?”</b>, com os símbolos afetados e o PnL de cada um, antes de o pedido entrar na fila.</p>" +
-      "<p>Máx. <b>10 posições abertas</b>. Atualizar pede um snapshot novo ao bot.</p>" },
+      "<p>Máx. <b>15 posições abertas</b>. Atualizar pede um snapshot novo ao bot.</p>" },
     historico: { title: "Histórico", body:
       "<p>As operações fechadas vêm no <b>snapshot que o bot gera</b> ao enviares <b>/app</b> no @merencpe_BOT: resultado total, quantas ganhaste e perdeste (e quanto), e cada operação com símbolo, direção, data e PnL.</p>" +
       "<p><b>Verde</b> = ganho, <b>vermelho</b> = perda. Com Valores Ocultos o PnL em $ fica mascarado (•••• $) e o <b>PnL em %</b> continua visível; com <b>VER</b> aparecem os dois.</p>" +
       "<p>Atualizar pede um snapshot novo ao bot.</p>" },
     calculadora: { title: "Calculadora de risco", body:
-      "<p>Divide o <b>% total para arriscar</b> por 1 até N trades (máx. 10) e mostra % e USDT por trade, a partir do saldo do snapshot do bot. PnL não realizado = soma das posições abertas do snapshot.</p>" +
-      "<p><b>Só referência:</b> não altera os limites reais — margem máx. <b>3% do saldo por operação</b>, máx. 10 posições abertas, alavancagem até 10x. Linhas acima de 3% por trade continuam bloqueadas na app/bot.</p>" },
+      "<p>Divide o <b>% total para arriscar</b> por 1 até N trades (máx. 15) e mostra % e USDT por trade, a partir do saldo do snapshot do bot. PnL não realizado = soma das posições abertas do snapshot.</p>" +
+      "<p><b>Só referência:</b> não altera os limites reais — margem máx. <b>3% do saldo por operação</b>, máx. 15 posições abertas, alavancagem até 10x. Linhas acima de 3% por trade continuam bloqueadas na app/bot.</p>" },
     seguranca: { title: "Segurança", body:
       "<p>Sem chaves nesta página: a conta vem do backend (só leitura Apex) e a gestão confirma-se aqui na app, entrando numa fila segura.</p>" +
       "<p>Ao abrir no Telegram, a app valida a sessão no <b>backend na nuvem</b> e mostra o estado no topo. Com a fila pronta, ordens e gestão confirmam-se aqui na app; sem backend, a reserva é o bot.</p>" +
