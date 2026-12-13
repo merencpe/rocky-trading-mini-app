@@ -1247,6 +1247,17 @@
       available: find(["available","availableBalance","availableUsdt","availableUSDT","freeBalance","disponivel","availableMargin","marginAvailable","freeMargin","withdrawable"])
     };
   }
+  function parseOpenTotals(obj){
+    var t = obj && obj.totals;
+    if (!t || typeof t !== "object") return null;
+    function bucket(b){
+      if (!b || typeof b !== "object") return null;
+      return { count: snapNum(b.count), usd: snapNum(pick(b, ["pnl","pnlUsdt","usd"])),
+               pct: snapNum(pick(b, ["pnlPct","pct"])) };
+    }
+    var out = { positive: bucket(t.positive), negative: bucket(t.negative), total: bucket(t.total) };
+    return (out.positive || out.negative || out.total) ? out : null;
+  }
   function sanitizePosition(p){
     if (!p || typeof p !== "object") return null;
     var sym = String(pick(p, ["symbol","pair","coin","ticker"]) || "")
@@ -1367,7 +1378,8 @@
           account: parseAccount(snapshotObj),
           positions: positions,
           history: history,
-          historySummary: parseHistorySummary(snapshotObj, rawHistory ? rawHistory.summary : null)
+          historySummary: parseHistorySummary(snapshotObj, rawHistory ? rawHistory.summary : null),
+          totals: parseOpenTotals(snapshotObj)
         };
         snapshotState = (snapshot.expiresAt && Date.now() > snapshot.expiresAt) ? "expired" : "ok";
       }
@@ -1882,6 +1894,14 @@
     var posList = all.filter(isPositive), negList = all.filter(isNegative);
     var positives = posList.length, negatives = negList.length;
     var posSum = sumPnl(posList), negSum = sumPnl(negList), totalSum = sumPnl(all);
+    /* Totais do backend/bot (ponderados pela margem) têm prioridade
+       quando a contagem bate certo com os cartões classificados. */
+    var bt = snapshot && snapshot.totals;
+    if (bt) {
+      if (bt.positive && bt.positive.count === positives) posSum = bt.positive;
+      if (bt.negative && bt.negative.count === negatives) negSum = bt.negative;
+      if (bt.total && bt.total.count === total) totalSum = bt.total;
+    }
     box.hidden = total === 0;
     posBtn.disabled = positives === 0;
     allBtn.disabled = total === 0;
@@ -2362,7 +2382,7 @@
       issuedAt: snapTime(obj.issuedAt), expiresAt: snapTime(obj.expiresAt),
       readAt: snapTime(obj.readAt), stale: false,
       account: parseAccount(obj), positions: positions, history: history,
-      historySummary: null
+      historySummary: null, totals: parseOpenTotals(obj)
     };
     snapshotState = "ok"; backendAccountLoaded = true;
     $("outside").hidden = true;
