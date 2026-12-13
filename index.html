@@ -92,6 +92,22 @@
   .backendstate[data-state="error"] .dot{background:var(--red)}
   .backendstate[data-state="error"] b{color:#ff9a9d}
   .backendstate[data-state="error"] span:last-child{color:#f0d4d4}
+  /* Estado do pedido confirmado na app (fila bridge) */
+  .proposalstate{margin-top:8px;display:flex;align-items:center;gap:7px;
+    background:rgba(247,201,72,.08);border:1px solid rgba(247,201,72,.45);
+    border-radius:11px;padding:8px 11px;font-size:12.5px;line-height:1.35}
+  .proposalstate[hidden]{display:none}
+  .proposalstate .dot{width:7px;height:7px;border-radius:50%;background:var(--amber);flex:none}
+  .proposalstate b{color:#f7c948;letter-spacing:.05em;font-size:11.5px;flex:none}
+  .proposalstate span:last-child{color:#e8dcc0}
+  .proposalstate[data-state="ok"]{background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.4)}
+  .proposalstate[data-state="ok"] .dot{background:var(--green)}
+  .proposalstate[data-state="ok"] b{color:#4ade80}
+  .proposalstate[data-state="ok"] span:last-child{color:#c9ecd6}
+  .proposalstate[data-state="error"]{background:rgba(229,72,77,.08);border-color:rgba(229,72,77,.4)}
+  .proposalstate[data-state="error"] .dot{background:var(--red)}
+  .proposalstate[data-state="error"] b{color:#ff9a9d}
+  .proposalstate[data-state="error"] span:last-child{color:#f0d4d4}
 
   .outside{margin-top:12px;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.5);
     border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;color:#cfe2fb}
@@ -320,6 +336,7 @@
   .pct-err{margin:10px 0 0;color:#ff9a9d;font-size:13.5px;line-height:1.45}
   .pct-err[hidden]{display:none}
   .sheet-cancel:active,.sheet-confirm:active{transform:translateY(1px)}
+  .sheet-cancel:disabled{opacity:.55;cursor:not-allowed}
   /* Botão de informação (i): explicações atrás de um toque */
   .infobtn{appearance:none;flex:none;width:26px;height:26px;border-radius:50%;
     border:1px solid var(--line2);background:rgba(59,130,246,.1);color:#7fb0e8;
@@ -403,13 +420,18 @@
 
   <div class="realacct" role="note">
     <span class="dot" aria-hidden="true"></span>
-    <b>CONTA REAL · APEX</b><span>· confirma sempre no bot</span>
+    <b>CONTA REAL · APEX</b><span>· confirma sempre aqui na app</span>
     <button type="button" class="infobtn sm" data-info="contareal" aria-haspopup="dialog" aria-label="Informação sobre a conta real">i</button>
   </div>
 
   <div class="backendstate" id="backend-state" data-state="checking" role="status" aria-live="polite" hidden>
     <span class="dot" aria-hidden="true"></span>
     <b>BACKEND</b><span id="backend-state-text">a verificar sessão…</span>
+  </div>
+
+  <div class="proposalstate" id="proposal-state" data-state="checking" role="status" aria-live="polite" hidden>
+    <span class="dot" aria-hidden="true"></span>
+    <b>PEDIDO</b><span id="proposal-state-text"></span>
   </div>
 
   <div class="valuesbar">
@@ -515,7 +537,7 @@
             <button type="button" class="buy" id="btn-buy">BUY</button>
             <button type="button" class="sell" id="btn-sell">SELL</button>
           </div>
-          <p class="hint">BUY = LONG · SELL = SHORT — confirmas no bot antes de executar.<button type="button" class="infobtn sm" data-info="direcao" aria-haspopup="dialog" aria-label="Informação sobre BUY e SELL">i</button></p>
+          <p class="hint">BUY = LONG · SELL = SHORT — confirmas aqui na app antes de executar.<button type="button" class="infobtn sm" data-info="direcao" aria-haspopup="dialog" aria-label="Informação sobre BUY e SELL">i</button></p>
         </form>
       </div>
 
@@ -535,10 +557,10 @@
           <div class="srow"><dt>Risco até ao stop</dt><dd class="risk" id="sum-risk">—</dd></div>
           <div class="srow"><dt>Ganho até ao TP</dt><dd class="gain" id="sum-gain">—</dd></div>
           <div class="srow"><dt>Risco / retorno</dt><dd id="sum-rr">—</dd></div>
-          <div class="srow"><dt>Operações abertas</dt><dd>Máx. 10<small>o bot bloqueia a 11.ª abertura</small></dd></div>
+          <div class="srow"><dt>Operações abertas</dt><dd>Máx. 10<small>a 11.ª abertura é bloqueada</small></dd></div>
         </dl>
-        <p class="hint"><b>Conta real:</b> nada executa sem confirmares no bot.<button type="button" class="infobtn sm" data-info="resumo" aria-haspopup="dialog" aria-label="Informação sobre a confirmação no bot">i</button></p>
-        <button type="button" class="confirm long" id="btn-confirm">Enviar ao bot para confirmar</button>
+        <p class="hint"><b>Conta real:</b> nada executa sem confirmares aqui na app.<button type="button" class="infobtn sm" data-info="resumo" aria-haspopup="dialog" aria-label="Informação sobre a confirmação na app">i</button></p>
+        <button type="button" class="confirm long" id="btn-confirm">Confirmar aqui na app</button>
         <button type="button" class="back" id="btn-back">Voltar e editar</button>
       </div>
 
@@ -575,7 +597,7 @@
           </button>
         </div>
         <div id="positions-list"></div>
-        <p class="snapnote" id="snap-actions-note">Confirmação aqui na app · execução só após confirmares no bot.</p>
+        <p class="snapnote" id="snap-actions-note">Confirmação aqui na app · o pedido entra na fila e vês o estado aqui, sem fechar a Mini App.</p>
         <button type="button" class="primarybtn" id="btn-refresh-positions" style="margin-top:14px">
           Atualizar posições
           <small>Atualiza aqui na app pelo backend</small>
@@ -765,40 +787,57 @@
   if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
   if (!inTelegram) {
     document.getElementById("outside").hidden = false;
-  } else if (!canSendData) {
+  } else if (!canSendData && !initData) {
     var outside = document.getElementById("outside");
     outside.innerHTML = "Estás <b>no Telegram</b>, mas a ligação ao bot não carregou nesta abertura. " +
       "Fecha e volta a abrir a Mini App pelo botão de teclado do <b>/app</b> dentro do <b>@merencpe_BOT</b>.";
     outside.hidden = false;
   }
+  /* Agir = confirmar na app pela fila bridge (initData + backend) ou,
+     em reserva, enviar ao bot por sendData. */
+  function canAct(){ return canSendData || !!initData; }
 
-  /* ---------- Sessão no backend (teste, sem execução) ----------
-     Ao abrir dentro do Telegram, valida o initData no backend na
-     nuvem e mostra um estado pequeno. Não executa operações nem
-     altera o fluxo: ordens, posições e confirmações continuam
-     todos pelo bot (sendData). Fora do Telegram não se chama nada. */
-  (function checkBackendSession() {
-    if (!inTelegram) return;
+  /* ---------- Sessão no backend + fila bridge ----------
+     Ao abrir dentro do Telegram, valida o initData no backend e
+     regista se a fila bridge está pronta (confirmação na app). Com
+     sessão + bridge, as ações confirmam-se aqui e entram na fila;
+     sem isso, reserva pelo bot (sendData). Fora do Telegram não se
+     chama nada. */
+  var backendSessionState = "unknown"; /* unknown|checking|ok|error */
+  var backendBridgeReady = false;
+  var backendSessionPromise = null;
+  function bridgeReadyOf(data){
+    var cfg = data && data.configured;
+    if (!cfg) return false;
+    if (cfg.bridgeReady === true) return true;
+    var gate = cfg.executionGate;
+    return !!(gate && gate.bridge && gate.bridge.ready === true);
+  }
+  function checkBackendSession() {
+    if (backendSessionPromise) return backendSessionPromise;
+    if (!inTelegram) { backendSessionState = "error"; return Promise.resolve(false); }
     var box = document.getElementById("backend-state");
     var text = document.getElementById("backend-state-text");
-    if (!box || !text) return;
+    if (!box || !text) { backendSessionState = "error"; return Promise.resolve(false); }
     function setState(state, label) {
       box.setAttribute("data-state", state);
       text.textContent = label;
       box.hidden = false;
     }
+    backendSessionState = "checking";
     setState("checking", "a verificar sessão…");
     if (!initData) {
+      backendSessionState = "error"; backendBridgeReady = false;
       setState("error", "sem sessão do Telegram nesta abertura · continua pelo bot");
-      return;
+      return Promise.resolve(false);
     }
     if (!window.fetch) {
+      backendSessionState = "error"; backendBridgeReady = false;
       setState("error", "verificação não suportada aqui · continua pelo bot");
-      return;
+      return Promise.resolve(false);
     }
     var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
     var timer = controller ? setTimeout(function () { controller.abort(); }, 10000) : null;
-    function done() { if (timer) clearTimeout(timer); }
     function detailOf(data) {
       if (!data || typeof data !== "object") return "";
       var raw = data.error || data.message || data.detail || data.code || "";
@@ -817,7 +856,7 @@
       }
       return false;
     }
-    fetch("https://rocky-trading-backend.pedromerencio.workers.dev/api/session", {
+    backendSessionPromise = fetch("https://rocky-trading-backend.pedromerencio.workers.dev/api/session", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
       body: JSON.stringify({ initData: initData }),
@@ -832,30 +871,45 @@
         return { res: res, data: data };
       });
     }).then(function (out) {
-      done();
+      if (timer) clearTimeout(timer);
+      backendSessionPromise = null;
       var res = out.res, data = out.data;
       var rejected = !!(data && (data.ok === false || data.success === false ||
         data.authenticated === false || data.authorized === false));
-      if (res.ok && !rejected) {
-        if (ownerExplicitlyFalse(data))
-          setState("error", "ligado · dono não confirmado · continua pelo bot");
-        else
-          setState("ok", "ligado · dono confirmado · sem execução");
-        return;
+      if (res.ok && !rejected && !ownerExplicitlyFalse(data)) {
+        backendSessionState = "ok";
+        backendBridgeReady = bridgeReadyOf(data);
+        setState("ok", backendBridgeReady
+          ? "ligado · dono confirmado · confirma na app"
+          : "ligado · dono confirmado · sem fila · continua pelo bot");
+        return true;
       }
+      backendSessionState = "error"; backendBridgeReady = false;
       var detail = detailOf(data);
-      var base = (res.status === 401 || res.status === 403)
+      var base = (res.status === 401 || res.status === 403 || ownerExplicitlyFalse(data))
         ? "respondeu · dono não confirmado (" + res.status + ")"
         : "erro na verificação (" + res.status + ")";
       setState("error", base + (detail ? ": " + detail : "") + " · continua pelo bot");
+      return false;
     }).catch(function (err) {
-      done();
+      if (timer) clearTimeout(timer);
+      backendSessionPromise = null;
+      backendSessionState = "error"; backendBridgeReady = false;
       if (err && err.name === "AbortError")
         setState("error", "sem resposta (tempo esgotado) · continua pelo bot");
       else
         setState("error", "sem ligação ao backend · continua pelo bot");
+      return false;
     });
-  })();
+    return backendSessionPromise;
+  }
+  /* Antes de confirmar: sessão já ok resolve já; a verificar espera;
+     erro/unknown tenta uma verificação nova. */
+  function ensureBackendSession(){
+    if (backendSessionState === "ok") return Promise.resolve(true);
+    return checkBackendSession();
+  }
+  checkBackendSession();
 
   function $(id){ return document.getElementById(id); }
   var el = { symbol:$("symbol"), balancepct:$("balancepct"), leverage:$("leverage"),
@@ -969,7 +1023,7 @@
 
     /* % do saldo sempre; USDT só com Valores Mostrados e saldo no
        snapshot (margem = saldo × balancePct). Ocultos mascara os USDT.
-       O bot confirma com o saldo atual antes de executar. */
+       O motor confirma com o saldo atual antes de executar. */
     var valuePct = v.balancePct * v.leverage;
     var riskPct = valuePct * v.sl / 100, gainPct = (v.tp === null) ? null : valuePct * v.tp / 100;
     var isLong = direction === "LONG";
@@ -999,8 +1053,8 @@
       sumCell("sum-margin", fmtUsdt(marginUsdt),
         fmt(v.balancePct, 2) + "% do " + base.label + " (snapshot do bot)");
     else if (showValues)
-      sumCell("sum-margin", "Calculada pelo bot",
-        "snapshot sem saldo — pede valores ao bot; margem = saldo atual × " + fmt(v.balancePct, 2) + "%");
+      sumCell("sum-margin", "Calculada pelo motor",
+        "sem saldo nesta leitura; margem = saldo atual × " + fmt(v.balancePct, 2) + "%");
     else
       sumCell("sum-margin", "•••••• $",
         fmt(v.balancePct, 2) + "% do saldo — Valores Ocultos");
@@ -1010,7 +1064,7 @@
         fmt(valuePct, 2) + "% do saldo · margem × " + fmt(v.leverage, v.leverage % 1 ? 1 : 0) + "x");
     else if (showValues)
       sumCell("sum-value", fmt(valuePct, 2) + "% do saldo",
-        "em USDT, calculado pelo bot a partir do saldo atual da Apex");
+        "em USDT, calculado pelo motor a partir do saldo atual da Apex");
     else
       sumCell("sum-value", "•••••• $", fmt(valuePct, 2) + "% do saldo — Valores Ocultos");
     $("sum-tp").innerHTML = "";
@@ -1047,9 +1101,11 @@
 
     var confirm = $("btn-confirm");
     confirm.className = "confirm " + (isLong ? "long" : "short");
-    if (canSendData) {
+    if (canAct()) {
       confirm.disabled = false;
-      confirm.textContent = "Enviar " + (isLong ? "BUY" : "SELL") + " ao bot para confirmar";
+      confirm.textContent = initData
+        ? "Confirmar " + (isLong ? "BUY" : "SELL") + " aqui na app"
+        : "Enviar " + (isLong ? "BUY" : "SELL") + " ao bot para confirmar";
     } else {
       confirm.disabled = true;
       confirm.textContent = "Abre no @merencpe_BOT para enviar";
@@ -1070,38 +1126,73 @@
   });
 
   $("btn-confirm").addEventListener("click", function(){
-    if (!pending || !canSendData) return;
-    /* Contrato v2: sem margem fixa em USDT e sem saldo nesta página.
-       O bot lê o saldo atual da Apex (conta real, oculto), mostra o resumo
-       final e só executa após confirmação; margem = saldo × balancePct / 100;
-       bloqueia se já houver maxOpenPositions posições abertas. */
-    var payload = {
-      type: "rocky_trading_order",
-      version: 2,
-      environment: "real",
+    if (!pending || !canAct()) return;
+    var btn = $("btn-confirm"), back = $("btn-back");
+    var originalText = btn.textContent;
+    var label = pending.direction + " " + pending.coin + "USDT";
+    btn.disabled = true; back.disabled = true;
+    btn.textContent = "A confirmar na app…";
+    /* Confirmação na app pela fila bridge; reserva pelo bot só se a
+       sessão/backend não estiver disponível (ver submitBridgeProposal).
+       Margem = saldo × balancePct / 100, derivada no motor a partir do
+       saldo atual; máx. 10 posições abertas revalidado ao executar. */
+    submitBridgeProposal({
+      action: "open",
       symbol: pending.coin + "USDT",
       direction: pending.direction,
-      sizingMode: "balance_pct",
-      balancePct: pending.balancePct,
-      marginPctOfBalance: pending.balancePct,
-      maxBalancePct: MAX_BALANCE_PCT,
       leverage: pending.leverage,
-      orderValuePctOfBalance: Math.round(pending.balancePct * pending.leverage * 100) / 100,
-      maxOpenPositions: MAX_OPEN_POSITIONS,
+      marginPct: pending.balancePct,
+      balancePct: pending.balancePct,
       tpPct: pending.tp,
-      slPct: pending.sl,
-      ts: Date.now()
-    };
-    var btn = $("btn-confirm");
-    btn.disabled = true;
-    btn.textContent = "A enviar ao bot…";
-    try {
-      tg.sendData(JSON.stringify(payload));
-      setTimeout(function(){ try { tg.close(); } catch(e){} }, 350);
-    } catch (e) {
-      btn.disabled = false;
-      btn.textContent = "Não foi possível enviar — tenta outra vez";
-    }
+      slPct: pending.sl
+    }, {
+      label: label,
+      fallback: function(){
+        if (!canSendData) {
+          btn.disabled = false; back.disabled = false;
+          btn.textContent = originalText;
+          setProposalState("error", label +
+            ": backend indisponível e sem ligação ao bot nesta abertura. Abre pelo /app no @merencpe_BOT.");
+          return;
+        }
+        var payload = {
+          type: "rocky_trading_order",
+          version: 2,
+          environment: "real",
+          symbol: pending.coin + "USDT",
+          direction: pending.direction,
+          sizingMode: "balance_pct",
+          balancePct: pending.balancePct,
+          marginPctOfBalance: pending.balancePct,
+          maxBalancePct: MAX_BALANCE_PCT,
+          leverage: pending.leverage,
+          orderValuePctOfBalance: Math.round(pending.balancePct * pending.leverage * 100) / 100,
+          maxOpenPositions: MAX_OPEN_POSITIONS,
+          tpPct: pending.tp,
+          slPct: pending.sl,
+          ts: Date.now()
+        };
+        btn.textContent = "A enviar ao bot…";
+        try {
+          tg.sendData(JSON.stringify(payload));
+          setTimeout(function(){ try { tg.close(); } catch(e){} }, 350);
+        } catch (e) {
+          btn.disabled = false; back.disabled = false;
+          btn.textContent = "Não foi possível enviar — tenta outra vez";
+        }
+      },
+      onDone: function(){
+        btn.textContent = "Concluído ✓";
+        back.disabled = false;
+      },
+      onFailed: function(){
+        btn.disabled = false; back.disabled = false;
+        btn.textContent = originalText;
+      },
+      onTimeout: function(){
+        btn.textContent = "Em curso — não repitas";
+      }
+    });
   });
 
   /* ---------- Posições reais via snapshot do bot + valores ----------
@@ -1493,7 +1584,7 @@
       note.textContent = "Do snapshot do bot" +
         (snapshot.issuedAt ? " das " + fmtClock(snapshot.issuedAt) : "") +
         ": margem = % do " + (base ? base.label : "saldo") +
-        ", valor da ordem = margem × alavancagem. O bot confirma com o saldo atual da Apex antes de executar.";
+        ", valor da ordem = margem × alavancagem. O motor confirma com o saldo atual da Apex antes de executar.";
       req.hidden = true;
     } else if (snapshotState === "expired" || snapshotState === "invalid") {
       note.textContent = "Valores Mostrados, mas o snapshot " +
@@ -1674,6 +1765,197 @@
     other.hidden = true; other.textContent = "";
     n.textContent = text; n.hidden = !text;
   }
+  /* ---------- Confirmação na app pela fila bridge ----------
+     Com initData + sessão backend + bridge pronta, confirmar NÃO usa
+     sendData: cria proposta, confirma com id+hash e acompanha o
+     estado (na fila / a executar / concluído / falhou) sem fechar a
+     Mini App. Reserva pelo bot só ANTES de o pedido entrar na fila
+     (sem sessão/bridge, ou backend a responder bridge_not_configured,
+     ou falha de rede ao criar a proposta — proposta por confirmar
+     nunca executa). Depois de confirmado na fila, nunca há reserva:
+     seria duplicar a operação. */
+  var bridgeInFlight = false;
+  function setProposalState(state, text){
+    var box = $("proposal-state"), el = $("proposal-state-text");
+    if (!box || !el) return;
+    box.setAttribute("data-state", state);
+    el.textContent = text;
+    box.hidden = !text;
+    if (text) { try { box.scrollIntoView({ block: "nearest" }); } catch(e){} }
+  }
+  function backendPost(path, payload, timeoutMs){
+    var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var timer = controller ? setTimeout(function(){ controller.abort(); }, timeoutMs || 12000) : null;
+    return fetch("https://rocky-trading-backend.pedromerencio.workers.dev" + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify(payload),
+      credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer",
+      signal: controller ? controller.signal : undefined
+    }).then(function(res){
+      return res.text().then(function(raw){
+        if (timer) clearTimeout(timer);
+        var data = null;
+        try { data = raw ? JSON.parse(raw) : null; } catch(e) {}
+        return { status: res.status, ok: res.ok, data: data || {} };
+      });
+    }).catch(function(err){
+      if (timer) clearTimeout(timer);
+      throw err;
+    });
+  }
+  function proposalStatusText(status, label){
+    if (status === "pending_confirmation") return label + ": a confirmar na app…";
+    if (status === "queued") return label + ": na fila — a aguardar o motor (pode demorar ~1 minuto). Não repitas.";
+    if (status === "claimed") return label + ": a executar…";
+    return label + ": " + status;
+  }
+  /* ui: {label, fallback(), onDone(data), onFailed(message), onTimeout()} */
+  function submitBridgeProposal(proposal, ui){
+    if (bridgeInFlight) {
+      setProposalState("checking",
+        "Já há um pedido em curso na fila — aguarda o resultado antes de outro. Não repitas.");
+      if (ui.onFailed) ui.onFailed("pedido em curso");
+      return;
+    }
+    if (!initData || !window.fetch) { ui.fallback(); return; }
+    bridgeInFlight = true;
+    setProposalState("checking", ui.label + ": a verificar sessão…");
+    ensureBackendSession().then(function(sessionOk){
+      if (!sessionOk || !backendBridgeReady) {
+        bridgeInFlight = false;
+        setProposalState("", "");
+        ui.fallback();
+        return;
+      }
+      setProposalState("checking", ui.label + ": a criar proposta…");
+      return backendPost("/api/proposals", { initData: initData, proposal: proposal })
+        .then(function(out){
+          if (!out.ok || !out.data.id || !out.data.hash) {
+            bridgeInFlight = false;
+            if (out.status === 503 &&
+                (out.data.error === "bridge_not_configured" ||
+                 out.data.error === "execution_not_configured")) {
+              setProposalState("", "");
+              ui.fallback();
+            } else {
+              var msg = ui.label + ": proposta recusada (" +
+                (out.data.error || out.status) + "). Nada foi executado.";
+              setProposalState("error", msg);
+              if (ui.onFailed) ui.onFailed(msg);
+            }
+            return;
+          }
+          var id = out.data.id, hash = out.data.hash;
+          var confirmRetried = false;
+          var deadline = Date.now() + 90000;
+          var hardDeadline = Date.now() + 10 * 60 * 1000;
+          var timeoutShown = false;
+          function finishDone(data){
+            bridgeInFlight = false;
+            setProposalState("ok", ui.label + ": concluído ✓" +
+              (data && data.message ? " " + data.message : ""));
+            if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.notificationOccurred("success"); } catch(e){} }
+            try { loadBackendAccount(); } catch(e){}
+            if (ui.onDone) ui.onDone(data);
+          }
+          function finishFailed(message){
+            bridgeInFlight = false;
+            setProposalState("error", message);
+            if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.notificationOccurred("error"); } catch(e){} }
+            try { loadBackendAccount(); } catch(e){}
+            if (ui.onFailed) ui.onFailed(message);
+          }
+          function poll(){
+            backendPost("/api/proposals/status", { initData: initData, id: id }, 10000)
+              .then(function(st){
+                var status = st.data && st.data.status;
+                if (st.ok && status === "done") { finishDone(st.data); return; }
+                if (st.ok && (status === "failed" || status === "expired")) {
+                  finishFailed(ui.label + (status === "expired"
+                    ? ": proposta expirada antes de executar. Nada foi executado — confirma outra vez se ainda quiseres."
+                    : ": falhou" + (st.data.message ? " — " + st.data.message : "") +
+                      ". Verifica as posições antes de repetir."));
+                  return;
+                }
+                if (st.ok && status === "pending_confirmation" && !confirmRetried) {
+                  /* A confirmação pode não ter chegado: repetir uma vez
+                     com o mesmo id+hash é idempotente na fila. */
+                  confirmRetried = true;
+                  backendPost("/api/proposals/confirm",
+                    { initData: initData, id: id, hash: hash, confirm: true })
+                    .then(function(){ setTimeout(poll, 1500); },
+                          function(){ setTimeout(poll, 3000); });
+                  return;
+                }
+                if (st.status === 404) {
+                  finishFailed(ui.label + ": pedido não encontrado na fila. Nada foi executado.");
+                  return;
+                }
+                schedule(status);
+              }).catch(function(){ schedule(null); });
+          }
+          function schedule(status){
+            var now = Date.now();
+            if (now > hardDeadline) {
+              bridgeInFlight = false;
+              setProposalState("error", ui.label +
+                ": sem resultado final da fila. NÃO repitas — atualiza as posições e verifica na Apex/bot.");
+              try { loadBackendAccount(); } catch(e){}
+              if (ui.onTimeout) ui.onTimeout();
+              return;
+            }
+            if (now > deadline && !timeoutShown) {
+              timeoutShown = true;
+              setProposalState("checking", ui.label +
+                ": ainda em curso após 90s — continua a acompanhar em fundo. NÃO repitas; atualiza as posições dentro de momentos.");
+              if (ui.onTimeout) ui.onTimeout();
+            } else if (!timeoutShown && status) {
+              setProposalState("checking", proposalStatusText(status, ui.label));
+            }
+            setTimeout(poll, timeoutShown ? 15000 : 3000);
+          }
+          setProposalState("checking", ui.label + ": a confirmar na app…");
+          return backendPost("/api/proposals/confirm",
+            { initData: initData, id: id, hash: hash, confirm: true })
+            .then(function(conf){
+              if (conf.ok && conf.data.status === "done") { finishDone(conf.data); return; }
+              if (conf.status === 410) {
+                finishFailed(ui.label + ": proposta expirada. Nada foi executado — confirma outra vez se ainda quiseres.");
+                return;
+              }
+              if (conf.ok) setProposalState("checking",
+                proposalStatusText(conf.data.status || "queued", ui.label));
+              /* Erro/rede na confirmação: o estado na fila decide. */
+              setTimeout(poll, 1200);
+            }).catch(function(){ setTimeout(poll, 1200); });
+        }).catch(function(){
+          /* Falha de rede ao criar: proposta por confirmar nunca
+             executa, por isso a reserva pelo bot é segura aqui. */
+          bridgeInFlight = false;
+          setProposalState("", "");
+          ui.fallback();
+        });
+    }).catch(function(){
+      bridgeInFlight = false;
+      setProposalState("", "");
+      ui.fallback();
+    });
+  }
+  function sheetNoteText(bulk){
+    if (initData)
+      return "Confirmas aqui na app: o pedido entra na fila segura, o motor revalida " +
+        (bulk ? "as posições atuais " : "") +
+        "e executa (pode demorar ~1 minuto). Vês o estado aqui — a Mini App não fecha. " +
+        "Se o backend não estiver disponível, vai pelo bot como reserva.";
+    if (canSendData)
+      return "Ao confirmares, o pedido vai ao bot e a Mini App fecha " +
+        "(é assim que o Telegram entrega o pedido). Nada executa já: o bot mostra o resumo " +
+        "final e só executa depois da tua confirmação na conversa.";
+    return "Nesta abertura não há ligação ao bot nem sessão da app, por isso o pedido " +
+      "não pode ser enviado daqui. Fecha e abre a Mini App pelo botão de teclado do /app " +
+      "dentro do @merencpe_BOT. Cancelar fica na app.";
+  }
   /* Confirmação dentro da app: tocar em Fechar/BE/BE+/Fechar % NÃO
      sai logo para o bot. Abre esta folha com o resumo da ação; Cancelar
      fica na app. Só o Confirmar envia o sendData — e é esse envio que
@@ -1788,7 +2070,7 @@
         : "Escolhe a percentagem acima";
     }
     var confirmBtn = $("sheet-confirm");
-    if (!canSendData) {
+    if (!canAct()) {
       confirmBtn.disabled = true;
       confirmBtn.textContent = "Abre pelo /app no bot para enviar";
     } else if (valid) {
@@ -1815,6 +2097,7 @@
     /* Campo sempre em branco ao abrir Fechar %: o valor é escolhido
        no momento, conforme o mercado. */
     $("pct-editor").hidden = action !== "close_pct";
+    $("close-pct").disabled = false;
     $("close-pct").value = "";
     $("close-pct").classList.remove("invalid");
     $("pct-error").hidden = true; $("pct-error").textContent = "";
@@ -1859,27 +2142,24 @@
       sheetRow(rows, "Novo Stop Loss",
         pos.entry !== null
           ? (pos.direction === "LONG" ? "acima" : "abaixo") + " de " + fmtPrice(pos.entry) +
-            " $ (entrada + margem; o bot calcula o valor exato)"
-          : "entrada + margem (o bot calcula o valor exato)");
+            " $ (entrada + margem; o motor calcula o valor exato)"
+          : "entrada + margem (o motor calcula o valor exato)");
     else if (action === "close_pct")
       pendingAction.afterCell = sheetRow(rows, "Depois", "Escolhe a percentagem acima");
     else
       sheetRow(rows, "Depois", "Posição fechada por completo");
     var confirmBtn = $("sheet-confirm");
     confirmBtn.className = "sheet-confirm " + info.cls;
-    if (canSendData) {
+    $("sheet-cancel").disabled = false;
+    $("sheet-cancel").textContent = "Cancelar";
+    if (canAct()) {
       confirmBtn.disabled = false;
       confirmBtn.textContent = "Confirmar: " + info.verb;
-      $("sheet-note").textContent = "Ao confirmares, o pedido vai ao bot e a Mini App fecha " +
-        "(é assim que o Telegram entrega o pedido). Nada executa já: o bot mostra o resumo " +
-        "final e só executa depois da tua confirmação na conversa.";
     } else {
       confirmBtn.disabled = true;
       confirmBtn.textContent = "Abre pelo /app no bot para enviar";
-      $("sheet-note").textContent = "Nesta abertura não há ligação ao bot, por isso o pedido " +
-        "não pode ser enviado daqui. Fecha e abre a Mini App pelo botão de teclado do /app " +
-        "dentro do @merencpe_BOT. Cancelar fica na app.";
     }
+    $("sheet-note").textContent = sheetNoteText(false);
     if (action === "close_pct") updateClosePctUI();
     $("action-sheet").hidden = false;
     document.body.style.overflow = "hidden";
@@ -1901,32 +2181,81 @@
     if (ev.key === "Escape" && !$("action-sheet").hidden) closeActionSheet();
   });
   $("sheet-confirm").addEventListener("click", function(){
-    if (!pendingAction || !canSendData) return;
+    if (!pendingAction || !canAct()) return;
     if (pendingAction.action === "close_pct" && updateClosePctUI() === null) {
       $("close-pct").focus();
       return;
     }
-    /* Só aqui sai da app: o sendData fecha a Mini App e o bot cria a
-       proposta, que só executa depois da confirmação na conversa.
-       Fecho em massa envia só o âmbito; o bot revalida quais são as
-       posições (positivas, se scope=positive) no momento de executar. */
-    var payload = pendingAction.bulk
-      ? { type: "rocky_trading_close_all", scope: pendingAction.scope }
-      : { type: "rocky_trading_position_action",
-          symbol: pendingAction.pos.symbol, action: pendingAction.action,
-          closePct: pendingAction.action === "close_pct" ? pendingAction.closePct : undefined };
-    var sent = sendToBot(payload, this, "A enviar ao bot…");
-    if (!sent) return;
-    if (!pendingAction.bulk && pendingAction.action === "close_pct")
-      recordPartial(pendingAction.pos, pendingAction.closePct);
-    if (!pendingAction.bulk && pendingAction.action === "close") {
-      delete partialStore[partialKey(pendingAction.pos)]; savePartialStore();
-    }
-    /* Se a app não fechar (ponte não repassada), sendToBot repõe o
-       botão e avisa; fechar a folha passado esse tempo para se ver o aviso. */
-    setTimeout(function(){
-      if (!$("action-sheet").hidden) { closeActionSheet(); window.scrollTo(0, 0); }
-    }, 2400);
+    var act = pendingAction;
+    var btn = this, cancel = $("sheet-cancel");
+    var originalText = btn.textContent;
+    var label = act.bulk
+      ? (act.scope === "positive" ? "Fechar positivas" : "Fechar tudo")
+      : (ACTION_INFO[act.action].verb + " · " + act.pos.symbol);
+    btn.disabled = true; cancel.disabled = true;
+    $("close-pct").disabled = true;
+    btn.textContent = "A confirmar na app…";
+    $("sheet-note").textContent = "A confirmar aqui na app — aguarda o estado do pedido…";
+    /* Confirmação na app pela fila bridge (sem sendData, sem fechar a
+       Mini App); reserva pelo bot só antes de entrar na fila. Fecho
+       em massa envia só o âmbito; o motor revalida as posições. */
+    submitBridgeProposal(
+      act.bulk
+        ? { action: act.scope === "positive" ? "close_positive" : "close_all" }
+        : { action: act.action, symbol: act.pos.symbol,
+            closePct: act.action === "close_pct" ? act.closePct : undefined },
+      {
+        label: label,
+        fallback: function(){
+          if (!canSendData) {
+            $("close-pct").disabled = false;
+            btn.disabled = false; cancel.disabled = false;
+            btn.textContent = originalText;
+            $("sheet-note").textContent =
+              "Backend indisponível e sem ligação ao bot nesta abertura. " +
+              "Fecha e abre a Mini App pelo botão de teclado do /app dentro do @merencpe_BOT.";
+            return;
+          }
+          var payload = act.bulk
+            ? { type: "rocky_trading_close_all", scope: act.scope }
+            : { type: "rocky_trading_position_action",
+                symbol: act.pos.symbol, action: act.action,
+                closePct: act.action === "close_pct" ? act.closePct : undefined };
+          cancel.disabled = false;
+          var sent = sendToBot(payload, btn, "A enviar ao bot…");
+          if (!sent) return;
+          if (!act.bulk && act.action === "close_pct")
+            recordPartial(act.pos, act.closePct);
+          if (!act.bulk && act.action === "close") {
+            delete partialStore[partialKey(act.pos)]; savePartialStore();
+          }
+          setTimeout(function(){
+            if (!$("action-sheet").hidden) { closeActionSheet(); window.scrollTo(0, 0); }
+          }, 2400);
+        },
+        onDone: function(){
+          if (!act.bulk && act.action === "close_pct")
+            recordPartial(act.pos, act.closePct);
+          if (!act.bulk && act.action === "close") {
+            delete partialStore[partialKey(act.pos)]; savePartialStore();
+          }
+          btn.textContent = "Concluído ✓";
+          cancel.disabled = false; cancel.textContent = "Fechar";
+          $("sheet-note").textContent = "Concluído. As posições foram atualizadas aqui na app.";
+        },
+        onFailed: function(message){
+          $("close-pct").disabled = false;
+          btn.disabled = false; btn.textContent = originalText;
+          cancel.disabled = false; cancel.textContent = "Cancelar";
+          $("sheet-note").textContent = message || sheetNoteText(!!act.bulk);
+        },
+        onTimeout: function(){
+          btn.textContent = "Em curso — não repitas";
+          cancel.disabled = false; cancel.textContent = "Fechar";
+          $("sheet-note").textContent =
+            "Ainda em curso na fila — o estado continua no topo da app. Não repitas este pedido.";
+        }
+      });
   });
   function positionAction(pos, action, btn){
     openActionSheet(pos, action, btn);
@@ -2064,20 +2393,17 @@
     });
     var confirmBtn = $("sheet-confirm");
     confirmBtn.className = "sheet-confirm " + (isPos ? "beplus" : "close");
-    if (canSendData) {
+    $("sheet-cancel").disabled = false;
+    $("sheet-cancel").textContent = "Cancelar";
+    if (canAct()) {
       confirmBtn.disabled = false;
       confirmBtn.textContent = isPos
         ? "Confirmar: fechar positivas" : "Confirmar: fechar tudo";
-      $("sheet-note").textContent = "Ao confirmares, o pedido vai ao bot e a Mini App fecha " +
-        "(é assim que o Telegram entrega o pedido). Nada executa já: o bot revalida as " +
-        "posições atuais, mostra o resumo final e só executa depois da tua confirmação na conversa.";
     } else {
       confirmBtn.disabled = true;
       confirmBtn.textContent = "Abre pelo /app no bot para enviar";
-      $("sheet-note").textContent = "Nesta abertura não há ligação ao bot, por isso o pedido " +
-        "não pode ser enviado daqui. Fecha e abre a Mini App pelo botão de teclado do /app " +
-        "dentro do @merencpe_BOT. Cancelar fica na app.";
     }
+    $("sheet-note").textContent = sheetNoteText(true);
     $("action-sheet").hidden = false;
     document.body.style.overflow = "hidden";
     $("sheet-cancel").focus();
@@ -2213,8 +2539,8 @@
       showSnapNotice(inTelegram
         ? "Os valores vieram ocultos neste snapshot. Carrega em Atualizar posições no bot, ou alterna Valores, para pedires um snapshot com saldo, margem e PnL visíveis."
         : "Os valores vieram ocultos neste snapshot. Para os veres, abre esta Mini App pelo botão de teclado do /app dentro do @merencpe_BOT e ativa os Valores.");
-    } else if (!canSendData) {
-      showSnapNotice("Estás a ver o snapshot do bot. Para Fechar, BE, BE+ ou Fechar %, abre pelo botão de teclado do /app dentro do @merencpe_BOT: é esse caminho que entrega o pedido ao bot.");
+    } else if (!canAct()) {
+      showSnapNotice("Estás a ver o snapshot do bot. Para Fechar, BE, BE+ ou Fechar %, abre a Mini App pelo /app dentro do @merencpe_BOT.");
     } else {
       showSnapNotice("");
     }
@@ -2528,12 +2854,20 @@
       });
     }).then(function(out){
       if (timer) clearTimeout(timer); backendAccountLoading = false;
+      if (out.data && out.data.configured) {
+        backendSessionState = "ok";
+        backendBridgeReady = bridgeReadyOf(out.data);
+      }
       if (out.res.ok && out.data && out.data.ok && applyBackendSnapshot(out.data.snapshot)) {
-        setBackendLabel("ok", "ligado · dono confirmado · Apex leitura · sem execução");
+        setBackendLabel("ok", backendBridgeReady
+          ? "ligado · dono confirmado · Apex leitura · confirma na app"
+          : "ligado · dono confirmado · Apex leitura · sem fila · continua pelo bot");
         return;
       }
       if (out.data && out.data.error === "apex_not_configured")
-        setBackendLabel("checking", "ligado · dono confirmado · falta ligar Apex no backend · sem execução");
+        setBackendLabel("checking", backendBridgeReady
+          ? "ligado · dono confirmado · falta ligar Apex no backend · confirma na app"
+          : "ligado · dono confirmado · falta ligar Apex no backend · continua pelo bot");
       else if (!backendAccountLoaded)
         setBackendLabel("error", "Apex no backend indisponível · continua pelo bot");
     }).catch(function(){
@@ -2589,7 +2923,7 @@
      escondidos que o resto do código já atualiza. */
   var INFO = {
     contareal: { title: "Conta real · Apex", body:
-      "<p><b>Dinheiro real.</b> Nada executa sem veres o resumo e confirmares no bot.</p>" +
+      "<p><b>Dinheiro real.</b> Nada executa sem veres o resumo e confirmares aqui na app.</p>" +
       "<p>Saldo oculto por omissão — só aparece com <b>Valores Mostrados</b>.</p>" },
     valores: { title: "Valores: Ocultos / Mostrados", body:
       "<p><b>Ocultos</b> (omissão): saldo, margem e PnL em $ mascarados (••••••) em toda a app. O <b>PnL em %</b> continua visível nos cartões de Posições e no Histórico (ex.: •••• $ / −41,78%).</p>" +
@@ -2597,7 +2931,7 @@
       "<p>Se o snapshot veio mascarado ou sem a conta, ao ligares Mostrados a app pede um snapshot novo ao bot.</p>" },
     limites: { title: "Limites da nova operação", body:
       "<ul><li>Margem até <b>3% do saldo</b> por operação</li>" +
-      "<li>Máx. <b>10 posições abertas</b> (o bot bloqueia a 11.ª; margem total máx. 30% do saldo)</li>" +
+      "<li>Máx. <b>10 posições abertas</b> (a 11.ª abertura é bloqueada; margem total máx. 30% do saldo)</li>" +
       "<li>Alavancagem até <b>10x</b></li>" +
       "<li><b>SL obrigatório</b> · <b>TP opcional</b> (máx. 1)</li></ul>" },
     conta: { title: "Valores da conta · Apex", body:
@@ -2605,18 +2939,18 @@
       "<ul><li><b>Margem calculada</b> = % do saldo × saldo</li>" +
       "<li><b>Valor da ordem</b> = margem × alavancagem</li>" +
       "<li><b>Risco até ao SL</b> em USDT e % do saldo</li></ul>" +
-      "<p>Com Valores Ocultos fica tudo mascarado. O bot confirma sempre com o saldo atual da Apex antes de executar.</p>" },
+      "<p>Com Valores Ocultos fica tudo mascarado. O motor confirma sempre com o saldo atual da Apex antes de executar.</p>" },
     simbolo: { title: "Símbolo", body:
       "<p>Uma das <b>40 moedas aprovadas</b>: BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK, AVAX, NEAR, LTC, SUI, APT, ARB, FIL, ENS, WIF, HBAR, POL, VIRTUAL, AAVE, HYPE, ZEC, TRX, 1000PEPE, MON, UNI, PUMP, ENA, WLD, BCH, LIT, XPL, WLFI, TAO, XLM, CASHCAT, ONDO, JUP e OP. Escreve só a moeda (ex.: <b>BTC</b>) ou o par completo (BTCUSDT), ou usa os atalhos.</p>" },
     saldo: { title: "% saldo Apex", body:
       "<p>% do saldo da conta real usada como margem nesta operação — <b>máx. 3%</b>. Podes escrever outro valor até 3, ou usar 1% / 2% / 3%.</p>" +
-      "<p>Com <b>Valores Mostrados</b>, a margem em USDT aparece em <b>Valores da conta</b> (margem = saldo × percentagem). O bot confirma com o saldo atual antes de executar.</p>" },
+      "<p>Com <b>Valores Mostrados</b>, a margem em USDT aparece em <b>Valores da conta</b> (margem = saldo × percentagem). O motor confirma com o saldo atual antes de executar.</p>" },
     alavancagem: { title: "Alavancagem", body:
       "<p>De <b>1x a 10x</b>. Valor da ordem = margem × alavancagem.</p>" +
       "<p>Quanto maior a alavancagem, mais perto fica a liquidação (distância aprox. 100 ÷ alavancagem %). Um SL demasiado largo para a alavancagem escolhida é bloqueado.</p>" },
     ordem: { title: "Valor da ordem Apex", body:
       "<p><b>Valor da ordem = margem × alavancagem.</b> Neste campo aparece em % do saldo.</p>" +
-      "<p>Em USDT aparece em <b>Valores da conta</b> com Valores Mostrados. O bot confirma com o saldo atual da Apex.</p>" },
+      "<p>Em USDT aparece em <b>Valores da conta</b> com Valores Mostrados. O motor confirma com o saldo atual da Apex.</p>" },
     tp: { title: "TP % — Take Profit (opcional)", body:
       "<p>Alvo de lucro em % a favor da posição (máx. 1 TP). Ex.: 2 fecha em lucro se o preço andar 2% a teu favor.</p>" +
       "<p>Vazio = <b>sem TP</b>: fechas manualmente.</p>" },
@@ -2625,15 +2959,15 @@
       "<p>Se for demasiado largo para a alavancagem, a posição seria liquidada antes de o stop disparar — a app bloqueia.</p>" },
     direcao: { title: "BUY / SELL", body:
       "<p><b>BUY = LONG</b> — ganha se subir.<br><b>SELL = SHORT</b> — ganha se descer.</p>" +
-      "<p>Vês sempre um resumo e confirmas no bot antes de qualquer execução real.</p>" },
+      "<p>Vês sempre um resumo e confirmas aqui na app antes de qualquer execução real. O pedido entra na fila segura e vês o estado (na fila / a executar / concluído) sem a Mini App fechar; pode demorar ~1 minuto. Só se o backend não estiver disponível é que vai pelo bot, como reserva.</p>" },
     resumo: { title: "Confirmar operação", body:
       "<p><b>Conta real.</b> Com Valores Mostrados, margem, valor da ordem e risco em USDT vêm do saldo do snapshot do bot; com Ocultos ficam mascarados.</p>" +
-      "<p>O bot confirma sempre com o saldo atual da Apex (saldo × percentagem), o preço atual e o limite de 10 posições abertas antes de executar. Valores aproximados, sem taxas nem slippage.</p>" +
-      "<p>Ao enviares, o bot mostra o resumo final e a operação só executa depois da tua confirmação lá.</p>" },
+      "<p>O motor confirma sempre com o saldo atual da Apex (saldo × percentagem), o preço atual e o limite de 10 posições abertas antes de executar. Valores aproximados, sem taxas nem slippage.</p>" +
+      "<p>Ao confirmares aqui, o pedido entra na fila segura e o motor revalida saldo, preço e limite de posições antes de executar. Acompanhas o estado na app; não repitas enquanto estiver em curso.</p>" },
     posicoes: { title: "Posições reais · Apex", body:
       "<p>Os cartões vêm num <b>snapshot assinado gerado pelo bot</b> ao enviares <b>/app</b> no @merencpe_BOT: símbolo, PnL, direção e alavancagem, margem, entrada, atual, TP e SL.</p>" +
-      "<p><b>Fechar, BE, BE+ e Fechar %</b> abrem a confirmação aqui na app. Em <b>Fechar %</b> o campo vem em branco: escreves a percentagem conforme o mercado (por exemplo 20, entre 1% e 99%) ou usas os atalhos 20/25/50/75. Só ao confirmares é que o pedido vai ao bot, onde dás a confirmação final — nada executa logo.</p>" +
-      "<p><b>Fechar todas positivas</b> (verde) fecha só as posições com PnL positivo; <b>Fechar tudo</b> (vermelho) fecha positivas e negativas. Acima dos botões vês a <b>soma do PnL das positivas, das negativas e o total</b> em aberto — em $ com Valores Mostrados; com Ocultos, o $ fica mascarado (•••• $) e aparece a soma em %. Os dois pedem sempre a confirmação adicional <b>“Tem a certeza de que queres fechar…?”</b>, com os símbolos afetados e o PnL de cada um, antes de o pedido ir ao bot.</p>" +
+      "<p><b>Fechar, BE, BE+ e Fechar %</b> abrem a confirmação aqui na app. Em <b>Fechar %</b> o campo vem em branco: escreves a percentagem conforme o mercado (por exemplo 20, entre 1% e 99%) ou usas os atalhos 20/25/50/75. Ao confirmares aqui na app, o pedido entra na fila segura e vês o estado sem a Mini App fechar — nada executa sem essa confirmação.</p>" +
+      "<p><b>Fechar todas positivas</b> (verde) fecha só as posições com PnL positivo; <b>Fechar tudo</b> (vermelho) fecha positivas e negativas. Acima dos botões vês a <b>soma do PnL das positivas, das negativas e o total</b> em aberto — em $ com Valores Mostrados; com Ocultos, o $ fica mascarado (•••• $) e aparece a soma em %. Os dois pedem sempre a confirmação adicional <b>“Tem a certeza de que queres fechar…?”</b>, com os símbolos afetados e o PnL de cada um, antes de o pedido entrar na fila.</p>" +
       "<p>Máx. <b>10 posições abertas</b>. Atualizar pede um snapshot novo ao bot.</p>" },
     historico: { title: "Histórico", body:
       "<p>As operações fechadas vêm no <b>snapshot que o bot gera</b> ao enviares <b>/app</b> no @merencpe_BOT: resultado total, quantas ganhaste e perdeste (e quanto), e cada operação com símbolo, direção, data e PnL.</p>" +
@@ -2643,8 +2977,8 @@
       "<p>Divide o <b>% total para arriscar</b> por 1 até N trades (máx. 10) e mostra % e USDT por trade, a partir do saldo do snapshot do bot. PnL não realizado = soma das posições abertas do snapshot.</p>" +
       "<p><b>Só referência:</b> não altera os limites reais — margem máx. <b>3% do saldo por operação</b>, máx. 10 posições abertas, alavancagem até 10x. Linhas acima de 3% por trade continuam bloqueadas na app/bot.</p>" },
     seguranca: { title: "Segurança", body:
-      "<p>Sem chaves nesta página: as posições vêm num snapshot gerado pelo bot e a gestão confirma-se sempre na conversa.</p>" +
-      "<p>Ao abrir no Telegram, a app valida a sessão no <b>backend na nuvem</b> e mostra o estado no topo — é só um teste de ligação, <b>sem executar operações</b>. Ordens e gestão continuam pelo bot.</p>" +
+      "<p>Sem chaves nesta página: a conta vem do backend (só leitura Apex) e a gestão confirma-se aqui na app, entrando numa fila segura.</p>" +
+      "<p>Ao abrir no Telegram, a app valida a sessão no <b>backend na nuvem</b> e mostra o estado no topo. Com a fila pronta, ordens e gestão confirmam-se aqui na app; sem backend, a reserva é o bot.</p>" +
       "<p>Saldo oculto por omissão, só com <b>Valores Mostrados</b>.</p>" }
   };
   var infoReturnFocus = null;
