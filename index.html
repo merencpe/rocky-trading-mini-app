@@ -215,6 +215,8 @@
   .posbadge{display:inline-block;background:rgba(34,197,94,.18);border:1px solid rgba(74,222,128,.65);
     color:#4ade80;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:800;
     line-height:1.45;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .posbadge.be{background:rgba(247,201,72,.16);border-color:rgba(247,201,72,.75);color:#f7c948}
+  .warn{color:#f7c948}
   .posdir{font-size:12px;font-weight:800;letter-spacing:.04em;margin:1px 0 5px}
   .posdir.long{color:#4ade80}.posdir.short{color:#ff7a7e}
   .posrows{font-size:12px;line-height:1.45;color:#c7d7ec;font-variant-numeric:tabular-nums}
@@ -1835,7 +1837,17 @@
     sheetRow(rows, "Take Profit atual", priceOrDash(pos.tp));
     sheetRow(rows, "Stop Loss atual", priceOrDash(pos.sl));
     var beState = beStateOf(pos);
-    sheetRow(rows, "Proteção", beState ? beState + " já aplicado" : "Sem BE/BE+ aplicado");
+    /* Selo como no cartão: BE+ com fecho parcial lê-se "BE+ 10%"
+       (a % é a já fechada), a verde; BE lê-se "BE 0,1%", a amarelo. */
+    if (beState === "BE+" && alreadyClosed !== null && alreadyClosed > 0.05)
+      sheetRow(rows, "Proteção",
+        "BE+ " + fmtPctValue(alreadyClosed) + "% já aplicado", "gain");
+    else if (beState === "BE+")
+      sheetRow(rows, "Proteção", "BE+ 0,1% já aplicado", "gain");
+    else if (beState === "BE")
+      sheetRow(rows, "Proteção", "BE 0,1% já aplicado", "warn");
+    else
+      sheetRow(rows, "Proteção", "Sem BE/BE+ aplicado");
     if (action === "be")
       sheetRow(rows, "Novo Stop Loss", priceOrDash(pos.entry) + " (entrada)");
     else if (action === "be_plus")
@@ -2086,22 +2098,39 @@
       ? amount + " / " + fmtSigned(pnlPct, 2) + "%" : amount;
     var headRight = document.createElement("div"); headRight.className = "poshead-right";
     headRight.appendChild(pnl);
-    /* Selos verdes bem visíveis por baixo do PnL: fecho parcial já feito
-       (ex.: Já fechado 10%) e BE/BE+ quando aplicado. A linha de detalhe
-       em .posrows mantém-se. */
+    /* Selos bem visíveis por baixo do PnL, como o Pedro pediu:
+       - BE+ com fecho parcial: selo verde "BE+ 10%" (a % é a já fechada);
+       - BE+ sem fecho parcial: selo verde "BE+ 0,1%";
+       - BE: selo amarelo "BE 0,1%";
+       - fecho parcial sem BE+: selo verde "Já fechado 10%".
+       A linha de detalhe em .posrows mantém-se. */
     var badgeClosedPct = partialClosedOf(pos);
     var badgeBe = beStateOf(pos);
-    if ((badgeClosedPct !== null && badgeClosedPct > 0.05) || badgeBe) {
+    var hasClosed = badgeClosedPct !== null && badgeClosedPct > 0.05;
+    if (hasClosed || badgeBe) {
       var badges = document.createElement("div"); badges.className = "posbadges";
-      if (badgeClosedPct !== null && badgeClosedPct > 0.05) {
-        var bClosed = document.createElement("span"); bClosed.className = "posbadge";
-        bClosed.textContent = "Já fechado " + fmtPctValue(badgeClosedPct) + "%";
-        badges.appendChild(bClosed);
-      }
-      if (badgeBe) {
-        var bBe = document.createElement("span"); bBe.className = "posbadge";
-        bBe.textContent = badgeBe + " aplicado";
-        badges.appendChild(bBe);
+      if (badgeBe === "BE+" && hasClosed) {
+        var bBePlus = document.createElement("span"); bBePlus.className = "posbadge";
+        bBePlus.textContent = "BE+ " + fmtPctValue(badgeClosedPct) + "%";
+        bBePlus.title = "BE+ aplicado · já fechado " + fmtPctValue(badgeClosedPct) + "%";
+        badges.appendChild(bBePlus);
+      } else {
+        if (hasClosed) {
+          var bClosed = document.createElement("span"); bClosed.className = "posbadge";
+          bClosed.textContent = "Já fechado " + fmtPctValue(badgeClosedPct) + "%";
+          badges.appendChild(bClosed);
+        }
+        if (badgeBe === "BE+") {
+          var bBePlusOnly = document.createElement("span"); bBePlusOnly.className = "posbadge";
+          bBePlusOnly.textContent = "BE+ 0,1%";
+          bBePlusOnly.title = "BE+ aplicado";
+          badges.appendChild(bBePlusOnly);
+        } else if (badgeBe === "BE") {
+          var bBeOnly = document.createElement("span"); bBeOnly.className = "posbadge be";
+          bBeOnly.textContent = "BE 0,1%";
+          bBeOnly.title = "BE aplicado";
+          badges.appendChild(bBeOnly);
+        }
       }
       headRight.appendChild(badges);
     }
@@ -2126,8 +2155,11 @@
     row("Take Profit", fmtPrice(pos.tp) + (pos.tp !== null ? " $" : ""));
     row("Stop Loss", fmtPrice(pos.sl) + (pos.sl !== null ? " $" : ""));
     var beCard = beStateOf(pos);
-    if (beCard) row("Proteção", beCard + " já aplicado");
     var closedPct = partialClosedOf(pos);
+    if (beCard === "BE+" && closedPct !== null && closedPct > 0.05)
+      row("Proteção", "BE+ " + fmtPctValue(closedPct) + "% já aplicado");
+    else if (beCard)
+      row("Proteção", beCard + " 0,1% já aplicado");
     if (closedPct !== null && closedPct > 0.05)
       row("Já fechado", fmtPctValue(closedPct) + "% · fica " + fmtPctValue(100 - closedPct) + "%");
     card.appendChild(rows);
