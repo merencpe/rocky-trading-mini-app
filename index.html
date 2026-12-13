@@ -1964,8 +1964,11 @@
   var pendingAction = null, sheetReturnFocus = null;
   /* Registo de fechos parciais por posição (só símbolo/direção/entrada/%,
      sem valores nem segredos) no CloudStorage do Telegram, para não
-     esquecer que uma moeda já fechou 20% e outra 30%. O backend pode
-     trazer partialClosedPct calculado da Apex; usa-se o maior dos dois. */
+     esquecer que uma moeda já fechou 20% e outra 30%. SÓ este registo
+     fiável (fecho parcial confirmado na app) conta: partialClosedPct
+     vindo do backend/snapshot é ignorado, porque inferir de ordens
+     antigas da Apex gerou valores falsos (ex. BE+ 88,74% na ETH sem
+     qualquer fecho parcial dado). */
   var partialStore = {};
   function partialKey(pos){
     return pos.symbol + "|" + pos.direction + "|" +
@@ -1973,10 +1976,8 @@
   }
   function partialClosedOf(pos){
     var rec = partialStore[partialKey(pos)];
-    var stored = rec && isFinite(rec.pct) ? rec.pct : null;
-    var vals = [pos.partialClosedPct, stored].filter(function(v){ return v !== null && isFinite(v); });
-    if (!vals.length) return null;
-    return Math.min(99.99, Math.max(0, Math.max.apply(null, vals)));
+    if (!rec || !isFinite(rec.pct)) return null;
+    return Math.min(99.99, Math.max(0, rec.pct));
   }
   function savePartialStore(){
     try {
@@ -2224,8 +2225,8 @@
           cancel.disabled = false;
           var sent = sendToBot(payload, btn, "A enviar ao bot…");
           if (!sent) return;
-          if (!act.bulk && act.action === "close_pct")
-            recordPartial(act.pos, act.closePct);
+          /* Reserva pelo bot: não registar fecho parcial aqui — ainda
+             falta a confirmação final no bot, logo não é fiável. */
           if (!act.bulk && act.action === "close") {
             delete partialStore[partialKey(act.pos)]; savePartialStore();
           }
