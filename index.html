@@ -221,6 +221,8 @@
   .posdir.long{color:#4ade80}.posdir.short{color:#ff7a7e}
   .posrows{font-size:12px;line-height:1.45;color:#c7d7ec;font-variant-numeric:tabular-nums}
   .posrows .k{color:var(--muted)}
+  .posentryline{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .posentryline .posbadge{margin-left:auto}
   .posactions{display:grid;grid-template-columns:1.25fr .7fr .75fr 1.15fr;gap:5px;margin-top:8px}
   .act{appearance:none;border:0;border-radius:9px;color:#fff;font:inherit;font-size:11.5px;font-weight:800;
     padding:8px 2px;cursor:pointer;min-height:38px;white-space:nowrap}
@@ -2101,34 +2103,27 @@
       ? amount + " / " + fmtSigned(pnlPct, 2) + "%" : amount;
     var headRight = document.createElement("div"); headRight.className = "poshead-right";
     headRight.appendChild(pnl);
-    /* Selos por baixo do PnL só para BE/BE+ aplicado:
-       - BE+ com fecho parcial: selo verde "BE+ 10%" (a % é a já fechada);
-       - BE+ sem fecho parcial: selo verde "BE+ 0,1%";
-       - BE: selo amarelo "BE 0,1%".
-       Sem selo nem linha "Já fechado" no cartão (confundia); a info de
-       fecho parcial fica só na janela Fechar %. */
+    /* Selo BE/BE+ à direita, na linha da Entrada (como no exemplo do
+       Pedro): BE+ com fecho parcial lê-se verde "BE+ 10% ✓" (a % é a
+       já fechada); BE+ sem fecho parcial "BE+ 0,1% ✓"; BE amarelo
+       "BE 0,1% ✓". Sem selo/linha "Já fechado" nem linha "Proteção"
+       no cartão — a info de fecho parcial fica só na janela Fechar %. */
     var badgeClosedPct = partialClosedOf(pos);
     var badgeBe = beStateOf(pos);
     var hasClosed = badgeClosedPct !== null && badgeClosedPct > 0.05;
-    if (badgeBe) {
-      var badges = document.createElement("div"); badges.className = "posbadges";
-      if (badgeBe === "BE+" && hasClosed) {
-        var bBePlus = document.createElement("span"); bBePlus.className = "posbadge";
-        bBePlus.textContent = "BE+ " + fmtPctValue(badgeClosedPct) + "%";
-        bBePlus.title = "BE+ aplicado";
-        badges.appendChild(bBePlus);
-      } else if (badgeBe === "BE+") {
-        var bBePlusOnly = document.createElement("span"); bBePlusOnly.className = "posbadge";
-        bBePlusOnly.textContent = "BE+ 0,1%";
-        bBePlusOnly.title = "BE+ aplicado";
-        badges.appendChild(bBePlusOnly);
-      } else if (badgeBe === "BE") {
-        var bBeOnly = document.createElement("span"); bBeOnly.className = "posbadge be";
-        bBeOnly.textContent = "BE 0,1%";
-        bBeOnly.title = "BE aplicado";
-        badges.appendChild(bBeOnly);
-      }
-      headRight.appendChild(badges);
+    var entryBadge = null;
+    if (badgeBe === "BE+" && hasClosed) {
+      entryBadge = document.createElement("span"); entryBadge.className = "posbadge";
+      entryBadge.textContent = "BE+ " + fmtPctValue(badgeClosedPct) + "% ✓";
+      entryBadge.title = "BE+ aplicado";
+    } else if (badgeBe === "BE+") {
+      entryBadge = document.createElement("span"); entryBadge.className = "posbadge";
+      entryBadge.textContent = "BE+ 0,1% ✓";
+      entryBadge.title = "BE+ aplicado";
+    } else if (badgeBe === "BE") {
+      entryBadge = document.createElement("span"); entryBadge.className = "posbadge be";
+      entryBadge.textContent = "BE 0,1% ✓";
+      entryBadge.title = "BE aplicado";
     }
     head.appendChild(sym); head.appendChild(headRight); card.appendChild(head);
 
@@ -2139,23 +2134,21 @@
     card.appendChild(dir);
 
     var rows = document.createElement("div"); rows.className = "posrows";
-    function row(label, value){
+    function row(label, value, badge){
       var line = document.createElement("div");
+      if (badge) line.className = "posentryline";
+      var left = document.createElement("span");
       var k = document.createElement("span"); k.className = "k"; k.textContent = label + ": ";
-      line.appendChild(k); line.appendChild(document.createTextNode(value));
+      left.appendChild(k); left.appendChild(document.createTextNode(value));
+      line.appendChild(left);
+      if (badge) line.appendChild(badge);
       rows.appendChild(line);
     }
     row("Margem", (showValues && pos.margin !== null) ? fmt(pos.margin, 4) + " $" : "•••• $");
-    row("Entrada", fmtPrice(pos.entry) + (pos.entry !== null ? " $" : ""));
+    row("Entrada", fmtPrice(pos.entry) + (pos.entry !== null ? " $" : ""), entryBadge);
     if (pos.mark !== null) row("Atual", fmtPrice(pos.mark) + " $");
     row("Take Profit", fmtPrice(pos.tp) + (pos.tp !== null ? " $" : ""));
     row("Stop Loss", fmtPrice(pos.sl) + (pos.sl !== null ? " $" : ""));
-    var beCard = beStateOf(pos);
-    var closedPct = partialClosedOf(pos);
-    if (beCard === "BE+" && closedPct !== null && closedPct > 0.05)
-      row("Proteção", "BE+ " + fmtPctValue(closedPct) + "% já aplicado");
-    else if (beCard)
-      row("Proteção", beCard + " 0,1% já aplicado");
     card.appendChild(rows);
 
     var actions = document.createElement("div"); actions.className = "posactions";
