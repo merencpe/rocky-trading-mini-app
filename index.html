@@ -2058,7 +2058,7 @@
       : count === 1 ? "1 posição aberta" : count + " posições abertas";
     meta.appendChild(metaStrong);
     meta.appendChild(document.createTextNode(
-      (snapshot.issuedAt ? " · snapshot do bot das " + fmtClock(snapshot.issuedAt) : " · snapshot do bot") +
+      (snapshot.issuedAt ? " · " + (snapshot.source === "backend" ? "backend Apex das " : "snapshot do bot das ") + fmtClock(snapshot.issuedAt) : (snapshot.source === "backend" ? " · backend Apex" : " · snapshot do bot")) +
       (snapshot.readAt ? " · leitura da Apex das " + fmtClock(snapshot.readAt) : "") +
       (snapshot.expiresAt ? " · válido até às " + fmtClock(snapshot.expiresAt) : "")));
     if (count === 0) {
@@ -2193,7 +2193,7 @@
     meta.appendChild(metaStrong);
     meta.appendChild(document.createTextNode(
       (history.length < totalOps ? " · a mostrar as últimas " + history.length : "") +
-      (snapshot.issuedAt ? " · snapshot do bot das " + fmtClock(snapshot.issuedAt) : " · snapshot do bot")));
+      (snapshot.issuedAt ? " · " + (snapshot.source === "backend" ? "backend Apex das " : "snapshot do bot das ") + fmtClock(snapshot.issuedAt) : (snapshot.source === "backend" ? " · backend Apex" : " · snapshot do bot"))));
 
     var totalEl = $("hist-total");
     totalEl.className = "hist-total " +
@@ -2217,6 +2217,7 @@
     history.forEach(function(h){ list.appendChild(buildHistoryCard(h)); });
   }
   function requestHistory(btn){
+    if (backendAccountLoaded) { loadBackendAccount(); return; }
     if (!canSendData) return;
     sendToBot({ type: "rocky_trading_positions", showValues: showValues },
       btn, "A pedir um snapshot novo ao bot…");
@@ -2224,6 +2225,7 @@
   $("btn-history").addEventListener("click", function(){ requestHistory(this); });
   $("btn-refresh-history").addEventListener("click", function(){ requestHistory(this); });
   $("btn-refresh-positions").addEventListener("click", function(){
+    if (backendAccountLoaded) { loadBackendAccount(); return; }
     if (!canSendData) {
       showSnapNotice("A ligação ao bot não carregou nesta abertura. Fecha e abre a Mini App pelo botão de teclado do /app dentro do @merencpe_BOT.");
       return;
@@ -2316,7 +2318,8 @@
     showValues = !showValues;
     renderValues();
     if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.selectionChanged(); } catch(e){} }
-    if (showValues && canSendData &&
+    if (backendAccountLoaded) loadBackendAccount();
+    else if (showValues && canSendData &&
         ((snapshotState === "ok" && snapshot.positions.length &&
           !snapshot.positions.some(function(p){ return p.margin !== null || p.pnl !== null; })) ||
          (snapshotState === "ok" && snapshotHistoryMasked()) ||
@@ -2326,6 +2329,78 @@
       sendToBot({ type: "rocky_trading_values", showValues: showValues }, valuesToggle, "A pedir…");
     }
   });
+
+
+  /* ---------- Conta Apex via backend (só leitura) ----------
+     Ao abrir com initData, pede /api/account ao Worker. Se responder,
+     posições/histórico/conta substituem o snapshot do bot e atualizar
+     fica dentro da app. Se Apex ainda não estiver configurada no
+     Cloudflare (503) ou falhar, mantém-se o snapshot do bot como reserva.
+     Execução continua no bot nesta fase. */
+  var backendAccountLoaded = false, backendAccountLoading = false;
+  function setBackendLabel(state, label){
+    var box = $("backend-state"), text = $("backend-state-text");
+    if (!box || !text) return;
+    box.setAttribute("data-state", state); text.textContent = label; box.hidden = false;
+  }
+  function applyBackendSnapshot(obj){
+    if (!obj || !Array.isArray(obj.positions)) return false;
+    var positions = [];
+    obj.positions.slice(0, 20).forEach(function(p){
+      var sp = sanitizePosition(p); if (sp) positions.push(sp);
+    });
+    var history = null;
+    if (Array.isArray(obj.history)) {
+      history = [];
+      obj.history.slice(0, 50).forEach(function(h){
+        var sh = sanitizeHistoryItem(h); if (sh) history.push(sh);
+      });
+      history.sort(function(a, b){ return (b.closedAt || 0) - (a.closedAt || 0); });
+    }
+    snapshot = {
+      source: "backend", showValues: !!obj.showValues,
+      issuedAt: snapTime(obj.issuedAt), expiresAt: snapTime(obj.expiresAt),
+      readAt: snapTime(obj.readAt), stale: false,
+      account: parseAccount(obj), positions: positions, history: history,
+      historySummary: null
+    };
+    snapshotState = "ok"; backendAccountLoaded = true;
+    $("outside").hidden = true;
+    renderValues();
+    return true;
+  }
+  function loadBackendAccount(){
+    if (!inTelegram || !initData || !window.fetch || backendAccountLoading) return;
+    backendAccountLoading = true;
+    var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var timer = controller ? setTimeout(function(){ controller.abort(); }, 15000) : null;
+    fetch("https://rocky-trading-backend.pedromerencio.workers.dev/api/account", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({ initData: initData, showValues: showValues }),
+      credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer",
+      signal: controller ? controller.signal : undefined
+    }).then(function(res){
+      return res.text().then(function(raw){
+        var data = null; try { data = raw ? JSON.parse(raw) : null; } catch(e) {}
+        return { res: res, data: data };
+      });
+    }).then(function(out){
+      if (timer) clearTimeout(timer); backendAccountLoading = false;
+      if (out.res.ok && out.data && out.data.ok && applyBackendSnapshot(out.data.snapshot)) {
+        setBackendLabel("ok", "ligado · dono confirmado · Apex leitura · sem execução");
+        return;
+      }
+      if (out.data && out.data.error === "apex_not_configured")
+        setBackendLabel("checking", "ligado · dono confirmado · falta ligar Apex no backend · sem execução");
+      else if (!backendAccountLoaded)
+        setBackendLabel("error", "Apex no backend indisponível · continua pelo bot");
+    }).catch(function(){
+      if (timer) clearTimeout(timer); backendAccountLoading = false;
+      if (!backendAccountLoaded)
+        setBackendLabel("error", "sem leitura Apex no backend · continua pelo bot");
+    });
+  }
 
   /* Separadores */
   var tabs = document.querySelectorAll(".tab");
@@ -2472,6 +2547,7 @@
 
   renderValues();
   updateOrderValue();
+  loadBackendAccount();
 })();
 </script>
 </body>
