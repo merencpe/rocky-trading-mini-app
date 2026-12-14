@@ -110,6 +110,14 @@
   .proposalstate[data-state="error"] .dot{background:var(--red)}
   .proposalstate[data-state="error"] b{color:#ff9a9d}
   .proposalstate[data-state="error"] span:last-child{color:#f0d4d4}
+  .requesterror{margin-top:8px;display:flex;align-items:flex-start;gap:7px;
+    padding:8px 10px;border:1px solid rgba(229,72,77,.45);border-radius:10px;
+    background:rgba(229,72,77,.08);font-size:11.5px;line-height:1.35}
+  .requesterror[hidden]{display:none}
+  .requesterror b{color:#ff9a9d;letter-spacing:.05em;flex:none}
+  .requesterror span{color:#f0d4d4;overflow-wrap:anywhere}
+  .requesterror button{margin-left:auto;flex:none;appearance:none;border:1px solid rgba(229,72,77,.5);
+    background:transparent;color:#ffb3b6;border-radius:8px;padding:3px 7px;font:inherit;font-size:11px}
   .autorefresh{margin-top:6px;text-align:center;color:var(--faint);font-size:11.5px;line-height:1.35}
   .autorefresh b{color:#7fb0e8;font-variant-numeric:tabular-nums}
 
@@ -436,6 +444,11 @@
   <div class="proposalstate" id="proposal-state" data-state="checking" role="status" aria-live="polite" hidden>
     <span class="dot" aria-hidden="true"></span>
     <b>PEDIDO</b><span id="proposal-state-text"></span>
+  </div>
+
+  <div class="requesterror" id="request-error" role="alert" hidden>
+    <b>ÚLTIMO ERRO</b><span id="request-error-text"></span>
+    <button type="button" id="request-error-clear">Limpar</button>
   </div>
 
   <div class="autorefresh" id="auto-refresh" role="status" aria-live="polite">Atualização automática a cada 5s · <b id="auto-refresh-time">a ligar…</b></div>
@@ -809,7 +822,117 @@
      sessão + bridge, as ações confirmam-se aqui e entram na fila;
      sem isso, reserva pelo bot (sendData). Fora do Telegram não se
      chama nada. */
+  /* ---------- Diagnóstico de pedidos: nunca falhar em silêncio ----------
+     Cada falha antes/durante a fila mostra hora + ação + etapa + erro
+     exato, fica guardada no CloudStorage do Telegram (últimas 20, sem
+     valores nem segredos) e é reportada ao backend quando há sessão.
+     Se o reporte falhar, fica pendente e é enviado na próxima sessão
+     válida. Isto cobre o caso SOL: pedido que não chegou à ponte. */
+  var requestErrorLog = [];
+  var requestErrorReporting = false;
+  function fmtTimeSec(ms){
+    try { return new Date(ms).toLocaleTimeString("pt-PT",
+      {hour:"2-digit", minute:"2-digit", second:"2-digit"}); }
+    catch(e){ return ""; }
+  }
+  function exactErrorText(err, out){
+    if (out) {
+      var d = out.data || {};
+      var parts = [];
+      if (out.status) parts.push("HTTP " + out.status);
+      if (d.error) parts.push(String(d.error));
+      if (d.reason && d.reason !== d.error) parts.push(String(d.reason));
+      if (d.message) parts.push(String(d.message));
+      if (!parts.length && out.raw) parts.push(String(out.raw).slice(0, 160));
+      if (parts.length) return parts.join(" · ");
+    }
+    if (err) {
+      var name = err.name ? String(err.name) : "Error";
+      var msg = err.message ? String(err.message) : String(err);
+      return name + (msg && msg !== name ? ": " + msg : "");
+    }
+    return "erro desconhecido";
+  }
+  function renderRequestError(){
+    var box = document.getElementById("request-error");
+    var el = document.getElementById("request-error-text");
+    if (!box || !el) return;
+    var last = requestErrorLog[0];
+    if (!last) { box.hidden = true; el.textContent = ""; return; }
+    el.textContent = fmtTimeSec(last.at) + " · " + (last.label || last.action || "Pedido") +
+      " · etapa " + last.stage + " · " + last.detail +
+      (last.sent ? " · guardado no backend" : " · guardado na app");
+    box.hidden = false;
+  }
+  function saveRequestErrorLog(){
+    try {
+      if (tg && tg.CloudStorage && tg.CloudStorage.setItem)
+        tg.CloudStorage.setItem("rocky_request_errors_v1",
+          JSON.stringify(requestErrorLog.slice(0, 20)), function(){});
+    } catch(e){}
+  }
+  function flushRequestErrors(){
+    if (requestErrorReporting || !initData || !window.fetch) return;
+    var pending = requestErrorLog.filter(function(e){ return !e.sent; });
+    if (!pending.length) return;
+    requestErrorReporting = true;
+    var chain = Promise.resolve();
+    pending.slice(0, 5).forEach(function(entry){
+      chain = chain.then(function(){
+        return backendPost("/api/proposals/log", {
+          initData: initData, proposalId: entry.proposalId || null,
+          action: entry.action || null, symbol: entry.symbol || null,
+          stage: entry.stage, reason: entry.reason || entry.detail,
+          detail: entry.detail, clientAt: entry.at
+        }, 8000).then(function(out){
+          if (out.ok) { entry.sent = true; saveRequestErrorLog(); renderRequestError(); }
+        }).catch(function(){ /* fica pendente para a próxima sessão */ });
+      });
+    });
+    chain.then(function(){ requestErrorReporting = false; },
+               function(){ requestErrorReporting = false; });
+  }
+  function recordRequestError(info){
+    var entry = {
+      at: Date.now(), label: info.label || "", action: info.action || "",
+      symbol: info.symbol || "", stage: info.stage || "unknown",
+      reason: String(info.reason || info.detail || "unknown").slice(0, 160),
+      detail: String(info.detail || info.reason || "erro desconhecido").slice(0, 500),
+      proposalId: info.proposalId || null, sent: false
+    };
+    requestErrorLog.unshift(entry);
+    requestErrorLog = requestErrorLog.slice(0, 20);
+    saveRequestErrorLog(); renderRequestError();
+    if (info.show !== false && typeof setProposalState === "function") {
+      setProposalState("error", fmtTimeSec(entry.at) + " · " +
+        (entry.label || "Pedido") + " · " + entry.stage + ": " + entry.detail);
+    }
+    flushRequestErrors();
+    return entry;
+  }
+  try {
+    if (tg && tg.CloudStorage && tg.CloudStorage.getItem)
+      tg.CloudStorage.getItem("rocky_request_errors_v1", function(err, value){
+        if (!err && value) {
+          try {
+            var saved = JSON.parse(value);
+            if (Array.isArray(saved)) {
+              var seen = {};
+              requestErrorLog = requestErrorLog.concat(saved).filter(function(e){
+                var k = e.at + "|" + e.stage + "|" + e.detail;
+                if (seen[k]) return false; seen[k] = true; return true;
+              }).sort(function(a,b){ return b.at - a.at; }).slice(0, 20);
+              renderRequestError(); flushRequestErrors();
+            }
+          } catch(e){}
+        }
+      });
+  } catch(e){}
+  document.getElementById("request-error-clear").addEventListener("click", function(){
+    requestErrorLog = []; saveRequestErrorLog(); renderRequestError();
+  });
   var backendSessionState = "unknown"; /* unknown|checking|ok|error */
+  var backendLastError = "";
   var backendBridgeReady = false;
   var backendSessionPromise = null;
   function bridgeReadyOf(data){
@@ -821,10 +944,10 @@
   }
   function checkBackendSession() {
     if (backendSessionPromise) return backendSessionPromise;
-    if (!inTelegram) { backendSessionState = "error"; return Promise.resolve(false); }
+    if (!inTelegram) { backendSessionState = "error"; backendLastError = "fora do Telegram"; return Promise.resolve(false); }
     var box = document.getElementById("backend-state");
     var text = document.getElementById("backend-state-text");
-    if (!box || !text) { backendSessionState = "error"; return Promise.resolve(false); }
+    if (!box || !text) { backendSessionState = "error"; backendLastError = "caixa de estado do backend em falta"; return Promise.resolve(false); }
     function setState(state, label) {
       box.setAttribute("data-state", state);
       text.textContent = label;
@@ -834,11 +957,13 @@
     setState("checking", "a verificar sessão…");
     if (!initData) {
       backendSessionState = "error"; backendBridgeReady = false;
+      backendLastError = "init_data_missing: sem sessão do Telegram nesta abertura";
       setState("error", "sem sessão do Telegram nesta abertura · continua pelo bot");
       return Promise.resolve(false);
     }
     if (!window.fetch) {
       backendSessionState = "error"; backendBridgeReady = false;
+      backendLastError = "fetch_unavailable: verificação não suportada aqui";
       setState("error", "verificação não suportada aqui · continua pelo bot");
       return Promise.resolve(false);
     }
@@ -883,8 +1008,9 @@
       var rejected = !!(data && (data.ok === false || data.success === false ||
         data.authenticated === false || data.authorized === false));
       if (res.ok && !rejected && !ownerExplicitlyFalse(data)) {
-        backendSessionState = "ok";
+        backendSessionState = "ok"; backendLastError = "";
         backendBridgeReady = bridgeReadyOf(data);
+        setTimeout(flushRequestErrors, 0);
         setState("ok", backendBridgeReady
           ? "ligado · dono confirmado · confirma na app"
           : "ligado · dono confirmado · sem fila · continua pelo bot");
@@ -892,6 +1018,7 @@
       }
       backendSessionState = "error"; backendBridgeReady = false;
       var detail = detailOf(data);
+      backendLastError = exactErrorText(null, {status: res.status, data: data});
       var base = (res.status === 401 || res.status === 403 || ownerExplicitlyFalse(data))
         ? "respondeu · dono não confirmado (" + res.status + ")"
         : "erro na verificação (" + res.status + ")";
@@ -901,6 +1028,7 @@
       if (timer) clearTimeout(timer);
       backendSessionPromise = null;
       backendSessionState = "error"; backendBridgeReady = false;
+      backendLastError = exactErrorText(err);
       if (err && err.name === "AbortError")
         setState("error", "sem resposta (tempo esgotado) · continua pelo bot");
       else
@@ -912,7 +1040,14 @@
   /* Antes de confirmar: sessão já ok resolve já; a verificar espera;
      erro/unknown tenta uma verificação nova. */
   function ensureBackendSession(){
-    if (backendSessionState === "ok") return Promise.resolve(true);
+    if (backendSessionState === "ok") {
+      var authDate = initDataParams ? Number(initDataParams.get("auth_date") || 0) : 0;
+      // initData expira no backend ao fim de 1h: revalidar antes disso
+      // para o erro ser de sessão, não uma falha muda a meio do pedido.
+      if (!authDate || Date.now() / 1000 - authDate < 55 * 60)
+        return Promise.resolve(true);
+      backendSessionState = "unknown";
+    }
     return checkBackendSession();
   }
   checkBackendSession();
@@ -1153,14 +1288,18 @@
       slPct: pending.sl
     }, {
       label: label,
-      fallback: function(){
+      fallback: function(reason){
         if (!canSendData) {
           btn.disabled = false; back.disabled = false;
           btn.textContent = originalText;
-          setProposalState("error", label +
-            ": backend indisponível e sem ligação ao bot nesta abertura. Abre pelo /app no @merencpe_BOT.");
+          setProposalState("error", fmtTimeSec(Date.now()) + " · " + label +
+            " · reserva_bot: " + (reason || "backend indisponível") +
+            " e sem ligação ao bot nesta abertura. Nada foi executado. Abre pelo /app no @merencpe_BOT.");
           return;
         }
+        setProposalState("error", fmtTimeSec(Date.now()) + " · " + label +
+          " · fila: " + (reason || "indisponível") +
+          " — a enviar reserva pelo bot; confirma na conversa do @merencpe_BOT.");
         var payload = {
           type: "rocky_trading_order",
           version: 2,
@@ -1182,9 +1321,23 @@
         try {
           tg.sendData(JSON.stringify(payload));
           setTimeout(function(){ try { tg.close(); } catch(e){} }, 350);
+          setTimeout(function(){
+            if (btn.disabled) {
+              btn.disabled = false; back.disabled = false;
+              btn.textContent = originalText;
+              recordRequestError({label: label, action: "open",
+                symbol: pending.coin + "USDT", stage: "reserva_bot",
+                reason: "senddata_unconfirmed",
+                detail: "sendData sem confirmação: a Mini App não fechou em 2,2s; " +
+                  "o pedido pode não ter chegado ao bot. Nada foi executado por esta via."});
+            }
+          }, 2200);
         } catch (e) {
           btn.disabled = false; back.disabled = false;
           btn.textContent = "Não foi possível enviar — tenta outra vez";
+          recordRequestError({label: label, action: "open",
+            symbol: pending.coin + "USDT", stage: "reserva_bot",
+            reason: exactErrorText(e), detail: exactErrorText(e)});
         }
       },
       onDone: function(){
@@ -1741,7 +1894,7 @@
   function fmtClock(ms){
     return new Date(ms).toLocaleTimeString("pt-PT", {hour:"2-digit", minute:"2-digit"});
   }
-  function sendToBot(payload, btn, busyText){
+  function sendToBot(payload, btn, busyText, diag){
     var original = btn ? btn.innerHTML : "";
     if (btn) { btn.disabled = true; btn.textContent = busyText; }
     try {
@@ -1753,13 +1906,22 @@
       setTimeout(function(){
         if (btn && btn.disabled) {
           btn.disabled = false; btn.innerHTML = original;
-          showSnapNotice("Se o bot não respondeu na conversa, o pedido não chegou lá. " +
-            "Fecha esta janela e abre a Mini App pelo botão de teclado do /app dentro do @merencpe_BOT, " +
-            "ou escreve /posicoes no bot.");
+          var detail = "sendData sem confirmação: a Mini App não fechou em 2,2s, " +
+            "por isso o pedido pode não ter chegado ao bot. Fecha e abre pelo " +
+            "botão de teclado do /app dentro do @merencpe_BOT, ou escreve /posicoes no bot.";
+          if (diag) recordRequestError({label: diag.label, action: diag.action,
+            symbol: diag.symbol, stage: "reserva_bot",
+            reason: "senddata_unconfirmed", detail: detail});
+          else setProposalState("error", fmtTimeSec(Date.now()) + " · reserva_bot: " + detail);
+          showSnapNotice(detail);
+          if (diag && diag.onUnconfirmed) diag.onUnconfirmed(detail);
         }
       }, 2200);
       return true;
     } catch (e) {
+      var exact = exactErrorText(e);
+      if (diag) recordRequestError({label: diag.label, action: diag.action,
+        symbol: diag.symbol, stage: "reserva_bot", reason: exact, detail: exact});
       if (btn) { btn.disabled = false; btn.textContent = "Não foi possível enviar — tenta outra vez"; }
       return false;
     }
@@ -1829,7 +1991,8 @@
         if (timer) clearTimeout(timer);
         var data = null;
         try { data = raw ? JSON.parse(raw) : null; } catch(e) {}
-        return { status: res.status, ok: res.ok, data: data || {} };
+        return { status: res.status, ok: res.ok, data: data || {},
+                 raw: data ? "" : String(raw || "").slice(0, 200) };
       });
     }).catch(function(err){
       if (timer) clearTimeout(timer);
@@ -1850,14 +2013,24 @@
       if (ui.onFailed) ui.onFailed("pedido em curso");
       return;
     }
-    if (!initData || !window.fetch) { ui.fallback(); return; }
+    if (!initData || !window.fetch) {
+      var noSession = !initData ? "init_data_missing" : "fetch_unavailable";
+      recordRequestError({label: ui.label, action: proposal.action,
+        symbol: proposal.symbol, stage: "sessao", reason: noSession,
+        detail: noSession + " — pedido não entrou na fila"});
+      ui.fallback(noSession); return;
+    }
     bridgeInFlight = true;
     setProposalState("checking", ui.label + ": a verificar sessão…");
     ensureBackendSession().then(function(sessionOk){
       if (!sessionOk || !backendBridgeReady) {
         bridgeInFlight = false;
-        setProposalState("", "");
-        ui.fallback();
+        var why = backendLastError ||
+          (sessionOk ? "bridge_not_ready: fila indisponível" : "session_failed");
+        recordRequestError({label: ui.label, action: proposal.action,
+          symbol: proposal.symbol, stage: "sessao", reason: why,
+          detail: why + " — pedido não entrou na fila"});
+        ui.fallback(why);
         return;
       }
       setProposalState("checking", ui.label + ": a criar proposta…");
@@ -1865,14 +2038,21 @@
         .then(function(out){
           if (!out.ok || !out.data.id || !out.data.hash) {
             bridgeInFlight = false;
+            var exact = exactErrorText(null, out);
             if (out.status === 503 &&
                 (out.data.error === "bridge_not_configured" ||
                  out.data.error === "execution_not_configured")) {
-              setProposalState("", "");
-              ui.fallback();
+              recordRequestError({label: ui.label, action: proposal.action,
+                symbol: proposal.symbol, stage: "criar_proposta",
+                reason: exact, detail: exact + " — pedido não entrou na fila"});
+              ui.fallback(exact);
             } else {
-              var msg = ui.label + ": proposta recusada (" +
-                (out.data.error || out.status) + "). Nada foi executado.";
+              var msg = fmtTimeSec(Date.now()) + " · " + ui.label +
+                " · criar_proposta: proposta recusada — " + exact +
+                ". Nada foi executado.";
+              recordRequestError({label: ui.label, action: proposal.action,
+                symbol: proposal.symbol, stage: "criar_proposta",
+                reason: exact, detail: msg, show: false});
               setProposalState("error", msg);
               if (ui.onFailed) ui.onFailed(msg);
             }
@@ -1891,12 +2071,25 @@
             try { loadBackendAccount(); } catch(e){}
             if (ui.onDone) ui.onDone(data);
           }
-          function finishFailed(message){
+          function finishFailed(message, reason){
             bridgeInFlight = false;
+            recordRequestError({label: ui.label, action: proposal.action,
+              symbol: proposal.symbol, stage: "resultado", proposalId: id,
+              reason: reason || message, detail: message, show: false});
             setProposalState("error", message);
             if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.notificationOccurred("error"); } catch(e){} }
             try { loadBackendAccount(); } catch(e){}
             if (ui.onFailed) ui.onFailed(message);
+          }
+          var lastTransient = "";
+          function noteTransient(stage, exact){
+            var sig = stage + "|" + exact;
+            if (sig === lastTransient) return;
+            lastTransient = sig;
+            recordRequestError({label: ui.label, action: proposal.action,
+              symbol: proposal.symbol, stage: stage, proposalId: id,
+              reason: exact,
+              detail: exact + " — a continuar a verificar o estado; NÃO repitas o pedido"});
           }
           function poll(){
             backendPost("/api/proposals/status", { initData: initData, id: id }, 10000)
@@ -1904,10 +2097,15 @@
                 var status = st.data && st.data.status;
                 if (st.ok && status === "done") { finishDone(st.data); return; }
                 if (st.ok && (status === "failed" || status === "expired")) {
-                  finishFailed(ui.label + (status === "expired"
-                    ? ": proposta expirada antes de executar. Nada foi executado — confirma outra vez se ainda quiseres."
-                    : ": falhou" + (st.data.message ? " — " + st.data.message : "") +
-                      ". Verifica as posições antes de repetir."));
+                  var reason = st.data.reason || st.data.discardedReason || status;
+                  finishFailed(fmtTimeSec(Date.now()) + " · " + ui.label +
+                    (status === "expired"
+                    ? ": pedido expirado/descartado (" + reason + ")" +
+                      (st.data.message ? " — " + st.data.message : "") +
+                      " Confirma outra vez se ainda quiseres."
+                    : ": falhou (" + reason + ")" +
+                      (st.data.message ? " — " + st.data.message : "") +
+                      ". Verifica as posições antes de repetir."), reason);
                   return;
                 }
                 if (st.ok && status === "pending_confirmation" && !confirmRetried) {
@@ -1916,23 +2114,41 @@
                   confirmRetried = true;
                   backendPost("/api/proposals/confirm",
                     { initData: initData, id: id, hash: hash, confirm: true })
-                    .then(function(){ setTimeout(poll, 1500); },
-                          function(){ setTimeout(poll, 3000); });
+                    .then(function(conf2){
+                      if (!conf2.ok) noteTransient("confirmar", exactErrorText(null, conf2));
+                      setTimeout(poll, 1500);
+                    }, function(err2){
+                      noteTransient("confirmar", exactErrorText(err2));
+                      setTimeout(poll, 3000);
+                    });
                   return;
                 }
                 if (st.status === 404) {
-                  finishFailed(ui.label + ": pedido não encontrado na fila. Nada foi executado.");
+                  finishFailed(fmtTimeSec(Date.now()) + " · " + ui.label +
+                    " · estado: " + exactErrorText(null, st) +
+                    ". Nada foi executado por este pedido.",
+                    (st.data && st.data.reason) || "proposal_not_found");
                   return;
                 }
+                if (!st.ok) noteTransient("estado", exactErrorText(null, st));
                 schedule(status);
-              }).catch(function(){ schedule(null); });
+              }).catch(function(err){
+                noteTransient("estado", exactErrorText(err));
+                schedule(null);
+              });
           }
           function schedule(status){
             var now = Date.now();
             if (now > hardDeadline) {
               bridgeInFlight = false;
-              setProposalState("error", ui.label +
-                ": sem resultado final da fila. NÃO repitas — atualiza as posições e verifica na Apex/bot.");
+              var dlMsg = fmtTimeSec(now) + " · " + ui.label +
+                " · estado: sem resultado final da fila em 10 minutos" +
+                (lastTransient ? " (última falha: " + lastTransient + ")" : "") +
+                ". NÃO repitas — atualiza as posições e verifica na Apex/bot.";
+              recordRequestError({label: ui.label, action: proposal.action,
+                symbol: proposal.symbol, stage: "estado", proposalId: id,
+                reason: "status_timeout_10m", detail: dlMsg, show: false});
+              setProposalState("error", dlMsg);
               try { loadBackendAccount(); } catch(e){}
               if (ui.onTimeout) ui.onTimeout();
               return;
@@ -1953,25 +2169,40 @@
             .then(function(conf){
               if (conf.ok && conf.data.status === "done") { finishDone(conf.data); return; }
               if (conf.status === 410) {
-                finishFailed(ui.label + ": proposta expirada. Nada foi executado — confirma outra vez se ainda quiseres.");
+                finishFailed(fmtTimeSec(Date.now()) + " · " + ui.label +
+                  " · confirmar: " + exactErrorText(null, conf) +
+                  ". Nada foi executado — confirma outra vez se ainda quiseres.",
+                  (conf.data && conf.data.reason) || "proposal_expired");
                 return;
               }
               if (conf.ok) setProposalState("checking",
                 proposalStatusText(conf.data.status || "queued", ui.label));
-              /* Erro/rede na confirmação: o estado na fila decide. */
+              else noteTransient("confirmar", exactErrorText(null, conf));
+              /* Erro/rede na confirmação: o estado na fila decide, mas
+                 o erro exato fica visível e guardado (noteTransient). */
               setTimeout(poll, 1200);
-            }).catch(function(){ setTimeout(poll, 1200); });
-        }).catch(function(){
+            }).catch(function(err){
+              noteTransient("confirmar", exactErrorText(err));
+              setTimeout(poll, 1200);
+            });
+        }).catch(function(err){
           /* Falha de rede ao criar: proposta por confirmar nunca
-             executa, por isso a reserva pelo bot é segura aqui. */
+             executa, por isso a reserva pelo bot é segura aqui — mas
+             o erro exato fica visível/guardado, nunca limpo em silêncio. */
           bridgeInFlight = false;
-          setProposalState("", "");
-          ui.fallback();
+          var exact = exactErrorText(err);
+          recordRequestError({label: ui.label, action: proposal.action,
+            symbol: proposal.symbol, stage: "criar_proposta", reason: exact,
+            detail: exact + " — pedido não entrou na fila"});
+          ui.fallback(exact);
         });
-    }).catch(function(){
+    }).catch(function(err){
       bridgeInFlight = false;
-      setProposalState("", "");
-      ui.fallback();
+      var exact = exactErrorText(err);
+      recordRequestError({label: ui.label, action: proposal.action,
+        symbol: proposal.symbol, stage: "sessao", reason: exact,
+        detail: exact + " — pedido não entrou na fila"});
+      ui.fallback(exact);
     });
   }
   function sheetNoteText(bulk){
@@ -2297,16 +2528,20 @@
             bePlusPct: act.action === "be_plus" ? act.bePlusPct : undefined },
       {
         label: label,
-        fallback: function(){
+        fallback: function(reason){
           if (!canSendData) {
             $("close-pct").disabled = false;
             btn.disabled = false; cancel.disabled = false;
             btn.textContent = originalText;
             $("sheet-note").textContent =
-              "Backend indisponível e sem ligação ao bot nesta abertura. " +
+              fmtTimeSec(Date.now()) + " · " + (reason || "Backend indisponível") +
+              " e sem ligação ao bot nesta abertura. Nada foi executado. " +
               "Fecha e abre a Mini App pelo botão de teclado do /app dentro do @merencpe_BOT.";
             return;
           }
+          $("sheet-note").textContent =
+            fmtTimeSec(Date.now()) + " · Fila: " + (reason || "indisponível") +
+            " — a enviar reserva pelo bot; confirma na conversa do @merencpe_BOT.";
           var payload = act.bulk
             ? { type: "rocky_trading_close_all", scope: act.scope }
             : { type: "rocky_trading_position_action",
@@ -2314,16 +2549,29 @@
                 closePct: act.action === "close_pct" ? act.closePct : undefined,
                 bePlusPct: act.action === "be_plus" ? act.bePlusPct : undefined };
           cancel.disabled = false;
-          var sent = sendToBot(payload, btn, "A enviar ao bot…");
-          if (!sent) return;
+          var sent = sendToBot(payload, btn, "A enviar ao bot…", {
+            label: label,
+            action: act.bulk ? (act.scope === "positive" ? "close_positive" : "close_all") : act.action,
+            symbol: act.bulk ? "" : act.pos.symbol,
+            onUnconfirmed: function(detail){
+              $("close-pct").disabled = false;
+              btn.textContent = originalText;
+              cancel.textContent = "Cancelar";
+              $("sheet-note").textContent = detail + " Nada foi executado por esta via.";
+            }
+          });
+          if (!sent) {
+            $("close-pct").disabled = false;
+            btn.textContent = originalText;
+            return;
+          }
           /* Reserva pelo bot: não registar fecho parcial aqui — ainda
              falta a confirmação final no bot, logo não é fiável. */
           if (!act.bulk && act.action === "close") {
             delete partialStore[partialKey(act.pos)]; savePartialStore();
           }
-          setTimeout(function(){
-            if (!$("action-sheet").hidden) { closeActionSheet(); window.scrollTo(0, 0); }
-          }, 2400);
+          /* Não fechar a folha por timer: se o sendData não fechar a
+             Mini App, o erro tem de ficar visível aqui (onUnconfirmed). */
         },
         onDone: function(){
           if (!act.bulk && act.action === "close_pct")
