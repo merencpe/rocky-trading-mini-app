@@ -1583,6 +1583,7 @@
     if (pnlPct === null && pnl !== null && margin !== null && margin !== 0)
       pnlPct = pnl / margin * 100;
     return {
+      id: String(pick(h, ["id","orderId"]) || ""),
       symbol: sym, direction: direction,
       leverage: snapNum(pick(h, ["leverage","lev","alavancagem"])),
       margin: margin, pnl: pnl, pnlPct: pnlPct,
@@ -3221,8 +3222,41 @@
       obj.history.slice(0, 50).forEach(function(h){
         var sh = sanitizeHistoryItem(h); if (sh) history.push(sh);
       });
-      history.sort(function(a, b){ return (b.closedAt || 0) - (a.closedAt || 0); });
     }
+    /* Histórico atualiza junto com as posições em cada auto-refresh/
+       botão, mas nunca regride: se o backend devolver lista vazia/
+       ausente (ex. leitura de histórico falhou) mantém-se o histórico
+       já mostrado; itens anteriores que o backend não traga são
+       fundidos sem duplicados (mesmo id, ou mesma moeda/direção/
+       saída com fecho a <5 min), mais recentes primeiro. */
+    var prevHistory = (snapshot && Array.isArray(snapshot.history))
+      ? snapshot.history : [];
+    if (!history || !history.length) {
+      history = prevHistory.slice();
+    } else if (prevHistory.length) {
+      prevHistory.forEach(function(old){
+        var dup = history.some(function(h){
+          if (old.id && h.id && old.id === h.id) return true;
+          return h.symbol === old.symbol && h.direction === old.direction &&
+            h.exit !== null && old.exit !== null &&
+            Math.abs(h.exit - old.exit) <= Math.max(1e-9, Math.abs(old.exit) * 0.001) &&
+            h.closedAt && old.closedAt &&
+            Math.abs(h.closedAt - old.closedAt) <= 5 * 60 * 1000;
+        });
+        if (!dup) history.push(old);
+      });
+    }
+    /* Sem duplicados dentro da própria lista do backend. */
+    var seenHist = {}, deduped = [];
+    history.forEach(function(h){
+      var key = h.id ? "id:" + h.id
+        : [h.symbol, h.direction, h.closedAt || "", h.exit || ""].join("|");
+      if (seenHist[key]) return;
+      seenHist[key] = true; deduped.push(h);
+    });
+    history = deduped
+      .sort(function(a, b){ return (b.closedAt || 0) - (a.closedAt || 0); })
+      .slice(0, 50);
     snapshot = {
       source: "backend", showValues: !!obj.showValues,
       issuedAt: snapTime(obj.issuedAt), expiresAt: snapTime(obj.expiresAt),
