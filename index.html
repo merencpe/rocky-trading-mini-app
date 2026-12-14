@@ -304,6 +304,14 @@
   .bulk-count{font-variant-numeric:tabular-nums;white-space:nowrap}
   .bulk-btn:active{transform:translateY(1px)}
   .bulk-btn:disabled{background:#243a57;color:#7d97b5;cursor:not-allowed;box-shadow:none;transform:none}
+
+  /* Confirmação no topo: sem scroll para confirmar (duplicado sincronizado) */
+  .confirm-top{position:sticky;top:8px;z-index:5;display:grid;grid-template-columns:1fr 1.6fr;gap:10px;
+    margin:12px 0 4px;padding:10px;background:rgba(8,20,38,.94);border:1px solid var(--line2);
+    border-radius:16px;box-shadow:0 12px 28px rgba(0,0,0,.45);backdrop-filter:blur(6px)}
+  .confirm-top .confirm,.confirm-top .back{margin:0;min-height:52px}
+  .sheet-actions-top{position:sticky;top:-18px;z-index:5;margin:0 0 12px;padding:12px 0 10px;
+    background:linear-gradient(180deg,#10264a 82%,rgba(16,38,74,0))}
   /* Confirmação de ação de posição dentro da app (bottom sheet) */
   .sheet-overlay{position:fixed;inset:0;background:rgba(2,6,14,.72);z-index:60;
     display:flex;align-items:flex-end;justify-content:center;padding:0}
@@ -566,6 +574,10 @@
           <span class="sym" id="sum-symbol">BTCUSDT</span>
           <span class="dirbadge long" id="sum-dir">BUY · LONG</span>
         </div>
+        <div class="confirm-top" aria-label="Confirmar operação sem fazer scroll">
+          <button type="button" class="back" id="btn-back-top">Voltar e editar</button>
+          <button type="button" class="confirm long" id="btn-confirm-top">Confirmar aqui na app</button>
+        </div>
         <dl>
           <div class="srow"><dt>Percentagem do saldo (conta real)</dt><dd id="sum-balancepct">—</dd></div>
           <div class="srow"><dt>Margem em USDT</dt><dd id="sum-margin">—</dd></div>
@@ -576,7 +588,7 @@
           <div class="srow"><dt>Risco até ao stop</dt><dd class="risk" id="sum-risk">—</dd></div>
           <div class="srow"><dt>Ganho até ao TP</dt><dd class="gain" id="sum-gain">—</dd></div>
           <div class="srow"><dt>Risco / retorno</dt><dd id="sum-rr">—</dd></div>
-          <div class="srow"><dt>Operações abertas</dt><dd>Máx. 10<small>a 11.ª abertura é bloqueada</small></dd></div>
+          <div class="srow"><dt>Operações abertas</dt><dd>Máx. 15<small>a 16.ª abertura é bloqueada</small></dd></div>
         </dl>
         <p class="hint"><b>Conta real:</b> nada executa sem confirmares aqui na app.<button type="button" class="infobtn sm" data-info="resumo" aria-haspopup="dialog" aria-label="Informação sobre a confirmação na app">i</button></p>
         <button type="button" class="confirm long" id="btn-confirm">Confirmar aqui na app</button>
@@ -707,6 +719,10 @@
           <button type="button" class="chip" data-pct="75">75%</button>
         </div>
         <p class="pct-err" id="pct-error" role="alert" hidden></p>
+      </div>
+      <div class="sheet-actions sheet-actions-top" aria-label="Confirmar sem fazer scroll">
+        <button type="button" class="sheet-cancel" id="sheet-cancel-top">Cancelar</button>
+        <button type="button" class="sheet-confirm" id="sheet-confirm-top">Confirmar</button>
       </div>
       <dl id="sheet-rows"></dl>
       <p class="sheet-note" id="sheet-note"></p>
@@ -1279,6 +1295,30 @@
     window.scrollTo(0, 0);
     if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.impactOccurred("medium"); } catch(e){} }
   }
+
+
+  /* Botões de confirmação duplicados no topo, sempre sincronizados
+     com os inferiores (texto, classe/cor e disabled), para confirmar
+     sem scroll. O clique no topo delega no botão original, por isso
+     estados queued/executing/done/failed e a lógica não mudam. */
+  function mirrorButton(srcId, dstId){
+    var src = $(srcId), dst = $(dstId);
+    if (!src || !dst) return;
+    function sync(){
+      if (dst.textContent !== src.textContent) dst.textContent = src.textContent;
+      if (dst.className !== src.className) dst.className = src.className;
+      if (dst.disabled !== src.disabled) dst.disabled = src.disabled;
+    }
+    sync();
+    if (window.MutationObserver) {
+      new MutationObserver(sync).observe(src, {attributes:true, attributeFilter:["class","disabled"], childList:true, characterData:true, subtree:true});
+    }
+    dst.addEventListener("click", function(){ if (!src.disabled) src.click(); });
+  }
+  mirrorButton("btn-confirm", "btn-confirm-top");
+  mirrorButton("btn-back", "btn-back-top");
+  mirrorButton("sheet-confirm", "sheet-confirm-top");
+  mirrorButton("sheet-cancel", "sheet-cancel-top");
 
   $("btn-buy").addEventListener("click", function(){ showSummary("LONG"); });
   $("btn-sell").addEventListener("click", function(){ showSummary("SHORT"); });
