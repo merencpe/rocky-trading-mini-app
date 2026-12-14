@@ -2027,7 +2027,7 @@
   }
   function proposalStatusText(status, label){
     if (status === "pending_confirmation") return label + ": a confirmar na app…";
-    if (status === "queued") return label + ": na fila — a aguardar o motor (pode demorar ~1 minuto). Não repitas.";
+    if (status === "queued") return label + ": na fila — a aguardar o motor (segundos). Não repitas.";
     if (status === "claimed") return label + ": a executar…";
     return label + ": " + status;
   }
@@ -2060,7 +2060,7 @@
         return;
       }
       setProposalState("checking", ui.label + ": a criar proposta…");
-      return backendPost("/api/proposals", { initData: initData, proposal: proposal })
+      return backendPost("/api/proposals", { initData: initData, proposal: proposal, confirm: true })
         .then(function(out){
           if (!out.ok || !out.data.id || !out.data.hash) {
             bridgeInFlight = false;
@@ -2187,7 +2187,12 @@
             } else if (!timeoutShown && status) {
               setProposalState("checking", proposalStatusText(status, ui.label));
             }
-            setTimeout(poll, timeoutShown ? 15000 : 3000);
+            setTimeout(poll, timeoutShown ? 5000 : 700);
+          }
+          if (out.data.status === "queued" || out.data.status === "claimed") {
+            setProposalState("checking", proposalStatusText(out.data.status, ui.label));
+            setTimeout(poll, 250);
+            return;
           }
           setProposalState("checking", ui.label + ": a confirmar na app…");
           return backendPost("/api/proposals/confirm",
@@ -2206,10 +2211,10 @@
               else noteTransient("confirmar", exactErrorText(null, conf));
               /* Erro/rede na confirmação: o estado na fila decide, mas
                  o erro exato fica visível e guardado (noteTransient). */
-              setTimeout(poll, 1200);
+              setTimeout(poll, 250);
             }).catch(function(err){
               noteTransient("confirmar", exactErrorText(err));
-              setTimeout(poll, 1200);
+              setTimeout(poll, 250);
             });
         }).catch(function(err){
           /* Falha de rede ao criar: proposta por confirmar nunca
@@ -2235,7 +2240,7 @@
     if (initData)
       return "Confirmas aqui na app: o pedido entra na fila segura, o motor revalida " +
         (bulk ? "as posições atuais " : "") +
-        "e executa (pode demorar ~1 minuto). Vês o estado aqui — a Mini App não fecha. " +
+        "e executa (normalmente segundos). Vês o estado aqui — a Mini App não fecha. " +
         "Se o backend não estiver disponível, vai pelo bot como reserva.";
     if (canSendData)
       return "Ao confirmares, o pedido vai ao bot e a Mini App fecha " +
