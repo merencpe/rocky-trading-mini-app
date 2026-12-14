@@ -935,6 +935,25 @@
   var backendLastError = "";
   var backendBridgeReady = false;
   var backendSessionPromise = null;
+  /* Token de sessão do backend (7 dias, assinado): o initData do
+     Telegram expira ao fim de 1h; sem isto, com a app aberta há horas
+     o Atualizar/auto-refresh falhava em silêncio. Guardado no
+     CloudStorage do Telegram, sem valores nem segredos da conta. */
+  var backendSessionToken = "";
+  function saveSessionToken(tok){
+    if (!tok || typeof tok !== "string" || tok === backendSessionToken) return;
+    backendSessionToken = tok;
+    try {
+      if (tg && tg.CloudStorage && tg.CloudStorage.setItem)
+        tg.CloudStorage.setItem("rocky_session_token_v1", tok, function(){});
+    } catch(e){}
+  }
+  try {
+    if (tg && tg.CloudStorage && tg.CloudStorage.getItem)
+      tg.CloudStorage.getItem("rocky_session_token_v1", function(err, value){
+        if (!err && value) backendSessionToken = String(value);
+      });
+  } catch(e){}
   function bridgeReadyOf(data){
     var cfg = data && data.configured;
     if (!cfg) return false;
@@ -990,7 +1009,7 @@
     backendSessionPromise = fetch("https://rocky-trading-backend.pedromerencio.workers.dev/api/session", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
-      body: JSON.stringify({ initData: initData }),
+      body: JSON.stringify({ initData: initData, sessionToken: backendSessionToken || undefined }),
       credentials: "omit",
       cache: "no-store",
       referrerPolicy: "no-referrer",
@@ -1008,6 +1027,7 @@
       var rejected = !!(data && (data.ok === false || data.success === false ||
         data.authenticated === false || data.authorized === false));
       if (res.ok && !rejected && !ownerExplicitlyFalse(data)) {
+        if (data && data.sessionToken) saveSessionToken(data.sessionToken);
         backendSessionState = "ok"; backendLastError = "";
         backendBridgeReady = bridgeReadyOf(data);
         setTimeout(flushRequestErrors, 0);
@@ -1019,7 +1039,9 @@
       backendSessionState = "error"; backendBridgeReady = false;
       var detail = detailOf(data);
       backendLastError = exactErrorText(null, {status: res.status, data: data});
-      var base = (res.status === 401 || res.status === 403 || ownerExplicitlyFalse(data))
+      var base = (detail === "init_data_expired")
+        ? "sessão expirada · fecha e reabre pelo /app no bot"
+        : (res.status === 401 || res.status === 403 || ownerExplicitlyFalse(data))
         ? "respondeu · dono não confirmado (" + res.status + ")"
         : "erro na verificação (" + res.status + ")";
       setState("error", base + (detail ? ": " + detail : "") + " · continua pelo bot");
@@ -1044,7 +1066,7 @@
       var authDate = initDataParams ? Number(initDataParams.get("auth_date") || 0) : 0;
       // initData expira no backend ao fim de 1h: revalidar antes disso
       // para o erro ser de sessão, não uma falha muda a meio do pedido.
-      if (!authDate || Date.now() / 1000 - authDate < 55 * 60)
+      if (!authDate || Date.now() / 1000 - authDate < 55 * 60 || backendSessionToken)
         return Promise.resolve(true);
       backendSessionState = "unknown";
     }
@@ -1978,6 +2000,8 @@
     }
   }
   function backendPost(path, payload, timeoutMs){
+    if (payload && backendSessionToken && !payload.sessionToken)
+      payload.sessionToken = backendSessionToken;
     var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
     var timer = controller ? setTimeout(function(){ controller.abort(); }, timeoutMs || 12000) : null;
     return fetch("https://rocky-trading-backend.pedromerencio.workers.dev" + path, {
@@ -1991,6 +2015,7 @@
         if (timer) clearTimeout(timer);
         var data = null;
         try { data = raw ? JSON.parse(raw) : null; } catch(e) {}
+        if (data && data.sessionToken) saveSessionToken(data.sessionToken);
         return { status: res.status, ok: res.ok, data: data || {},
                  raw: data ? "" : String(raw || "").slice(0, 200) };
       });
@@ -3024,7 +3049,7 @@
     history.forEach(function(h){ list.appendChild(buildHistoryCard(h)); });
   }
   function requestHistory(btn){
-    if (backendAccountLoaded) { loadBackendAccount(); return; }
+    if (backendAccountLoaded || initData || backendSessionToken) { loadBackendAccount(); return; }
     if (!canSendData) return;
     sendToBot({ type: "rocky_trading_positions", showValues: showValues },
       btn, "A pedir um snapshot novo ao bot…");
@@ -3032,7 +3057,7 @@
   $("btn-history").addEventListener("click", function(){ requestHistory(this); });
   $("btn-refresh-history").addEventListener("click", function(){ requestHistory(this); });
   $("btn-refresh-positions").addEventListener("click", function(){
-    if (backendAccountLoaded) { loadBackendAccount(); return; }
+    if (backendAccountLoaded || initData || backendSessionToken) { loadBackendAccount(); return; }
     if (!canSendData) {
       showSnapNotice("A ligação ao bot não carregou nesta abertura. Fecha e abre a Mini App pelo botão de teclado do /app dentro do @merencpe_BOT.");
       return;
@@ -3145,6 +3170,29 @@
      Cloudflare (503) ou falhar, mantém-se o snapshot do bot como reserva.
      Execução continua no bot nesta fase. */
   var backendAccountLoaded = false, backendAccountLoading = false;
+  var pendingManualRefresh = false, lastAccountErrorSig = "", lastAccountErrorAt = 0;
+  function setRefreshButtonsBusy(busy){
+    ["btn-refresh-positions", "btn-refresh-history"].forEach(function(id){
+      var b = $(id); if (!b) return;
+      b.disabled = !!busy;
+      var small = b.querySelector("small");
+      if (small) small.textContent = busy ? "A atualizar…"
+        : (id === "btn-refresh-positions" ? "Atualiza aqui na app pelo backend"
+                                          : "Atualiza aqui na app pelo backend");
+    });
+  }
+  function accountRefreshFailed(detail, manual){
+    setAutoRefreshLabel("falhou às " + fmtTimeSec(Date.now()) + " · " + detail);
+    var sig = detail;
+    if (manual || sig !== lastAccountErrorSig || Date.now() - lastAccountErrorAt > 10 * 60 * 1000) {
+      lastAccountErrorSig = sig; lastAccountErrorAt = Date.now();
+      recordRequestError({label: "Atualizar posições", action: "refresh",
+        stage: "api_account", reason: detail,
+        detail: detail + (/init_data_expired/.test(detail)
+          ? " — sessão expirada: fecha e reabre pelo /app (botão inline) no @merencpe_BOT"
+          : " — posições podem estar desatualizadas"), show: false});
+    }
+  }
   var AUTO_REFRESH_MS = 5000, lastAutoRefreshAt = null;
   function setAutoRefreshLabel(text){
     var el = $("auto-refresh-time"); if (el) el.textContent = text;
@@ -3190,15 +3238,24 @@
     return true;
   }
   function loadBackendAccount(auto){
-    if (!inTelegram || !initData || !window.fetch || backendAccountLoading) return;
+    var manual = !auto;
+    if (!inTelegram || !window.fetch || (!initData && !backendSessionToken)) {
+      if (manual) accountRefreshFailed("init_data_missing: sem sessão nesta abertura", true);
+      return;
+    }
+    if (backendAccountLoading) {
+      if (manual) { pendingManualRefresh = true; setAutoRefreshLabel("a atualizar…"); }
+      return;
+    }
     if (auto && autoRefreshPaused()) { setAutoRefreshLabel("pausada na janela de confirmação"); return; }
     backendAccountLoading = true;
+    if (manual) { setRefreshButtonsBusy(true); setAutoRefreshLabel("a atualizar…"); }
     var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
     var timer = controller ? setTimeout(function(){ controller.abort(); }, 15000) : null;
     fetch("https://rocky-trading-backend.pedromerencio.workers.dev/api/account", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
-      body: JSON.stringify({ initData: initData, showValues: showValues }),
+      body: JSON.stringify({ initData: initData, sessionToken: backendSessionToken || undefined, showValues: showValues }),
       credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer",
       signal: controller ? controller.signal : undefined
     }).then(function(res){
@@ -3208,28 +3265,40 @@
       });
     }).then(function(out){
       if (timer) clearTimeout(timer); backendAccountLoading = false;
+      setRefreshButtonsBusy(false);
+      if (out.data && out.data.sessionToken) saveSessionToken(out.data.sessionToken);
       if (out.data && out.data.configured) {
         backendSessionState = "ok";
         backendBridgeReady = bridgeReadyOf(out.data);
       }
       if (out.res.ok && out.data && out.data.ok && applyBackendSnapshot(out.data.snapshot)) {
+        lastAccountErrorSig = "";
         lastAutoRefreshAt = Date.now();
         setAutoRefreshLabel("última às " + new Date(lastAutoRefreshAt).toLocaleTimeString("pt-PT"));
         setBackendLabel("ok", backendBridgeReady
           ? "ligado · dono confirmado · Apex leitura · confirma na app"
           : "ligado · dono confirmado · Apex leitura · sem fila · continua pelo bot");
+        if (pendingManualRefresh) { pendingManualRefresh = false; loadBackendAccount(); }
         return;
       }
+      var detail = exactErrorText(null, {status: out.res.status, data: out.data});
+      accountRefreshFailed(detail, manual);
       if (out.data && out.data.error === "apex_not_configured")
         setBackendLabel("checking", backendBridgeReady
           ? "ligado · dono confirmado · falta ligar Apex no backend · confirma na app"
           : "ligado · dono confirmado · falta ligar Apex no backend · continua pelo bot");
-      else if (!backendAccountLoaded)
-        setBackendLabel("error", "Apex no backend indisponível · continua pelo bot");
-    }).catch(function(){
+      else if (!backendAccountLoaded || /init_data_expired|401/.test(detail))
+        setBackendLabel("error", /init_data_expired/.test(detail)
+          ? "sessão expirada · fecha e reabre pelo /app no bot"
+          : "Apex no backend indisponível · continua pelo bot");
+      if (pendingManualRefresh) { pendingManualRefresh = false; loadBackendAccount(); }
+    }).catch(function(err){
       if (timer) clearTimeout(timer); backendAccountLoading = false;
+      setRefreshButtonsBusy(false);
+      accountRefreshFailed(exactErrorText(err), manual);
       if (!backendAccountLoaded)
         setBackendLabel("error", "sem leitura Apex no backend · continua pelo bot");
+      if (pendingManualRefresh) { pendingManualRefresh = false; loadBackendAccount(); }
     });
   }
 
