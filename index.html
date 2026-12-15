@@ -34,6 +34,14 @@
   .lampbtn[aria-expanded="true"]{background:rgba(245,184,61,.14);border-color:rgba(245,184,61,.65);
     box-shadow:0 0 18px rgba(245,184,61,.25)}
   .lampbtn:active{transform:translateY(1px)}
+  /* Atualizar app: recarrega a versão nova sem ir ao bot (não mexe na sessão) */
+  .apprefresh{appearance:none;flex:none;width:60px;border:1px solid var(--line);border-radius:14px;
+    background:#060f1e;color:#9fd8ff;font:inherit;cursor:pointer;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:1px;min-height:52px;padding:4px 2px}
+  .apprefresh svg{width:19px;height:19px}
+  .apprefresh span{font-size:10px;font-weight:700;line-height:1.1;text-align:center}
+  .apprefresh:active{transform:translateY(1px)}
+  .apprefresh:disabled{opacity:.6;cursor:wait}
 
   /* Calculadora de risco (só referência; não altera limites) */
   .riskcalc{margin-top:12px;background:linear-gradient(180deg,#0d1d36,#0a1830);
@@ -405,6 +413,12 @@
       <button class="tab" role="tab" id="tab-posicoes" aria-selected="false" data-panel="panel-posicoes">Posições</button>
       <button class="tab" role="tab" id="tab-historico" aria-selected="false" data-panel="panel-historico">Histórico</button>
     </div>
+    <button type="button" class="apprefresh" id="app-refresh" aria-label="Atualizar app" title="Atualizar app">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>
+      </svg>
+      <span>Atualizar app</span>
+    </button>
     <button type="button" class="lampbtn" id="risk-lamp" aria-expanded="false" aria-controls="riskcalc" aria-label="Calculadora de risco">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M12 2.5v1.6M4.9 4.9l1.1 1.1M19.1 4.9 18 6M2.8 12h1.7M19.5 12h1.7"/>
@@ -1938,6 +1952,42 @@
     if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.selectionChanged(); } catch(e){} }
   });
   $("risk-close").addEventListener("click", function(){ setRiskCalc(false); });
+
+  /* Atualizar app: limpa só Cache Storage/service worker (se houver) e
+     recarrega com cache-bust, preservando query+hash (tgWebAppData) e a
+     sessão guardada no CloudStorage — nunca apaga token nem dados.
+     Não gera sessão Telegram nova: se esta expirar, é preciso o /app. */
+  $("app-refresh").addEventListener("click", function(){
+    var btn = this;
+    btn.disabled = true;
+    if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.selectionChanged(); } catch(e){} }
+    function reloadFresh(){
+      try {
+        var url = new URL(window.location.href);
+        url.searchParams.set("_v", String(Date.now()));
+        window.location.replace(url.toString());
+      } catch(e) { window.location.reload(); }
+    }
+    var jobs = [];
+    try {
+      if (window.caches && caches.keys)
+        jobs.push(caches.keys().then(function(keys){
+          return Promise.all(keys.map(function(k){ return caches.delete(k); }));
+        }));
+    } catch(e){}
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations)
+        jobs.push(navigator.serviceWorker.getRegistrations().then(function(regs){
+          return Promise.all(regs.map(function(r){ return r.unregister(); }));
+        }));
+    } catch(e){}
+    if (!jobs.length) { reloadFresh(); return; }
+    /* Nunca ficar preso à espera da limpeza: recarrega na mesma. */
+    var done = false;
+    function go(){ if (!done) { done = true; reloadFresh(); } }
+    setTimeout(go, 1500);
+    Promise.all(jobs).then(go, go);
+  });
   ["risk-total", "risk-trades"].forEach(function(id){
     $(id).addEventListener("input", renderRiskCalc);
     $(id).addEventListener("change", function(){
