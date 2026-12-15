@@ -882,8 +882,21 @@
           JSON.stringify(requestErrorLog.slice(0, 20)), function(){});
     } catch(e){}
   }
+  /* Erro de sessão transitório (abertura sem initData enquanto o
+     token de 7 dias ainda carrega do CloudStorage) não é avaria:
+     quando um refresh/sessão seguinte tem sucesso, sai da caixa e
+     do registo guardado. Erros reais (rede, Apex, propostas) ficam. */
+  function isTransientSessionError(e){
+    return !!e && (e.stage === "api_account" || e.stage === "sessao") &&
+      /init_data_missing|init_data_expired/.test(String(e.reason||"")+" "+String(e.detail||""));
+  }
+  function clearTransientSessionErrors(){
+    var before = requestErrorLog.length;
+    requestErrorLog = requestErrorLog.filter(function(e){ return !isTransientSessionError(e); });
+    if (requestErrorLog.length !== before) { saveRequestErrorLog(); renderRequestError(); }
+  }
   function flushRequestErrors(){
-    if (requestErrorReporting || !initData || !window.fetch) return;
+    if (requestErrorReporting || (!initData && !backendSessionToken) || !window.fetch) return;
     var pending = requestErrorLog.filter(function(e){ return !e.sent; });
     if (!pending.length) return;
     requestErrorReporting = true;
@@ -951,9 +964,26 @@
      o Atualizar/auto-refresh falhava em silêncio. Guardado no
      CloudStorage do Telegram, sem valores nem segredos da conta. */
   var backendSessionToken = "";
+  var sessionTokenLoaded = false, sessionTokenWaiters = [];
+  function sessionTokenReady(){
+    if (sessionTokenLoaded) return Promise.resolve(backendSessionToken);
+    return new Promise(function(resolve){
+      var done = false;
+      function finish(){ if (!done) { done = true; resolve(backendSessionToken); } }
+      sessionTokenWaiters.push(finish);
+      setTimeout(finish, 2500); /* CloudStorage lento: não bloquear a app */
+    });
+  }
+  function markSessionTokenLoaded(){
+    if (sessionTokenLoaded) return;
+    sessionTokenLoaded = true;
+    var w = sessionTokenWaiters; sessionTokenWaiters = [];
+    w.forEach(function(f){ f(); });
+  }
   function saveSessionToken(tok){
     if (!tok || typeof tok !== "string" || tok === backendSessionToken) return;
     backendSessionToken = tok;
+    markSessionTokenLoaded();
     try {
       if (tg && tg.CloudStorage && tg.CloudStorage.setItem)
         tg.CloudStorage.setItem("rocky_session_token_v1", tok, function(){});
@@ -962,9 +992,19 @@
   try {
     if (tg && tg.CloudStorage && tg.CloudStorage.getItem)
       tg.CloudStorage.getItem("rocky_session_token_v1", function(err, value){
-        if (!err && value) backendSessionToken = String(value);
+        if (!err && value && !backendSessionToken) backendSessionToken = String(value);
+        markSessionTokenLoaded();
+        /* Token chegou tarde (depois da 1.ª chamada): recuperar já,
+           sem esperar pelo auto-refresh, e limpar erro transitório. */
+        if (backendSessionToken && backendSessionState === "error" &&
+            /init_data_missing/.test(backendLastError)) {
+          backendSessionState = "unknown";
+          checkBackendSession();
+          if (typeof loadBackendAccount === "function") loadBackendAccount(true);
+        }
       });
-  } catch(e){}
+    else markSessionTokenLoaded();
+  } catch(e){ markSessionTokenLoaded(); }
   function bridgeReadyOf(data){
     var cfg = data && data.configured;
     if (!cfg) return false;
@@ -974,6 +1014,15 @@
   }
   function checkBackendSession() {
     if (backendSessionPromise) return backendSessionPromise;
+    if (!sessionTokenLoaded && !initData) {
+      /* Abertura sem initData (botão de teclado): esperar o token de
+         7 dias carregar antes de declarar "sem sessão". */
+      backendSessionPromise = sessionTokenReady().then(function(){
+        backendSessionPromise = null;
+        return checkBackendSession();
+      });
+      return backendSessionPromise;
+    }
     if (!inTelegram) { backendSessionState = "error"; backendLastError = "fora do Telegram"; return Promise.resolve(false); }
     var box = document.getElementById("backend-state");
     var text = document.getElementById("backend-state-text");
@@ -985,7 +1034,7 @@
     }
     backendSessionState = "checking";
     setState("checking", "a verificar sessão…");
-    if (!initData) {
+    if (!initData && !backendSessionToken) {
       backendSessionState = "error"; backendBridgeReady = false;
       backendLastError = "init_data_missing: sem sessão do Telegram nesta abertura";
       setState("error", "sem sessão do Telegram nesta abertura · continua pelo bot");
@@ -1040,6 +1089,7 @@
       if (res.ok && !rejected && !ownerExplicitlyFalse(data)) {
         if (data && data.sessionToken) saveSessionToken(data.sessionToken);
         backendSessionState = "ok"; backendLastError = "";
+        clearTransientSessionErrors();
         backendBridgeReady = bridgeReadyOf(data);
         setTimeout(flushRequestErrors, 0);
         setState("ok", backendBridgeReady
@@ -2018,6 +2068,8 @@
     }
   }
   function backendPost(path, payload, timeoutMs){
+    if (!sessionTokenLoaded && !backendSessionToken)
+      return sessionTokenReady().then(function(){ return backendPost(path, payload, timeoutMs); });
     if (payload && backendSessionToken && !payload.sessionToken)
       payload.sessionToken = backendSessionToken;
     var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
@@ -3320,6 +3372,11 @@
   }
   function loadBackendAccount(auto){
     var manual = !auto;
+    if (inTelegram && window.fetch && !initData && !backendSessionToken && !sessionTokenLoaded) {
+      /* Não registar init_data_missing enquanto o token carrega. */
+      sessionTokenReady().then(function(){ loadBackendAccount(auto); });
+      return;
+    }
     if (!inTelegram || !window.fetch || (!initData && !backendSessionToken)) {
       if (manual) accountRefreshFailed("init_data_missing: sem sessão nesta abertura", true);
       return;
@@ -3354,6 +3411,7 @@
       }
       if (out.res.ok && out.data && out.data.ok && applyBackendSnapshot(out.data.snapshot)) {
         lastAccountErrorSig = "";
+        clearTransientSessionErrors();
         lastAutoRefreshAt = Date.now();
         setAutoRefreshLabel("última às " + new Date(lastAutoRefreshAt).toLocaleTimeString("pt-PT"));
         setBackendLabel("ok", backendBridgeReady
