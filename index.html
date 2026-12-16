@@ -904,9 +904,20 @@
     return !!e && (e.stage === "api_account" || e.stage === "sessao") &&
       /init_data_missing|init_data_expired/.test(String(e.reason||"")+" "+String(e.detail||""));
   }
+  /* Falha de rede transitória no refresh (Failed to fetch/timeout):
+     se um refresh seguinte tem sucesso, já recuperou — sai da caixa
+     para não parecer avaria atual. Erros HTTP/Apex/sessão reais ficam. */
+  var lastAccountSuccessAt = 0;
+  function isTransientFetchError(e){
+    return !!e && e.stage === "api_account" &&
+      /Failed to fetch|NetworkError|Load failed|AbortError|The operation was aborted/i
+        .test(String(e.reason||"")+" "+String(e.detail||""));
+  }
   function clearTransientSessionErrors(){
     var before = requestErrorLog.length;
-    requestErrorLog = requestErrorLog.filter(function(e){ return !isTransientSessionError(e); });
+    requestErrorLog = requestErrorLog.filter(function(e){
+      return !isTransientSessionError(e) && !isTransientFetchError(e);
+    });
     if (requestErrorLog.length !== before) { saveRequestErrorLog(); renderRequestError(); }
   }
   function flushRequestErrors(){
@@ -959,6 +970,9 @@
               requestErrorLog = requestErrorLog.concat(saved).filter(function(e){
                 var k = e.at + "|" + e.stage + "|" + e.detail;
                 if (seen[k]) return false; seen[k] = true; return true;
+              }).filter(function(e){
+                return !(lastAccountSuccessAt && e.at < lastAccountSuccessAt &&
+                  (isTransientSessionError(e) || isTransientFetchError(e)));
               }).sort(function(a,b){ return b.at - a.at; }).slice(0, 20);
               renderRequestError(); flushRequestErrors();
             }
@@ -3461,8 +3475,9 @@
       }
       if (out.res.ok && out.data && out.data.ok && applyBackendSnapshot(out.data.snapshot)) {
         lastAccountErrorSig = "";
+        lastAccountSuccessAt = Date.now();
         clearTransientSessionErrors();
-        lastAutoRefreshAt = Date.now();
+        lastAutoRefreshAt = lastAccountSuccessAt;
         setAutoRefreshLabel("última às " + new Date(lastAutoRefreshAt).toLocaleTimeString("pt-PT"));
         setBackendLabel("ok", backendBridgeReady
           ? "ligado · dono confirmado · Apex leitura · confirma na app"
