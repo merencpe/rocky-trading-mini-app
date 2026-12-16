@@ -2620,9 +2620,9 @@
       sheetRow(rows, "Proteção",
         "BE+ " + fmtPctValue(protPct) + "% já aplicado", "gain");
     else if (beState === "BE+")
-      sheetRow(rows, "Proteção", "BE+ 0,1% já aplicado", "gain");
+      sheetRow(rows, "Proteção", "BE+ " + fmtPctValue(Math.max(0, protPct || 0)) + "% já aplicado", "gain");
     else if (beState === "BE")
-      sheetRow(rows, "Proteção", "BE 0,1% já aplicado", "warn");
+      sheetRow(rows, "Proteção", "BE " + fmtPctValue(Math.max(0, protPct || 0)) + "% já aplicado", "warn");
     else
       sheetRow(rows, "Proteção", "Sem BE/BE+ aplicado");
     /* Trailing stop folgado: ativa aos +30% PnL, protege máximo−20.
@@ -2973,11 +2973,11 @@
       entryBadge.title = "BE+ aplicado";
     } else if (badgeBe === "BE+") {
       entryBadge = document.createElement("span"); entryBadge.className = "posbadge";
-      entryBadge.textContent = "BE+ 0,1% ✓";
+      entryBadge.textContent = "BE+ " + fmtPctValue(Math.max(0, badgeClosedPct || 0)) + "% ✓";
       entryBadge.title = "BE+ aplicado";
     } else if (badgeBe === "BE") {
       entryBadge = document.createElement("span"); entryBadge.className = "posbadge be";
-      entryBadge.textContent = "BE 0,1% ✓";
+      entryBadge.textContent = "BE " + fmtPctValue(Math.max(0, badgeClosedPct || 0)) + "% ✓";
       entryBadge.title = "BE aplicado";
     }
     head.appendChild(sym); head.appendChild(headRight); card.appendChild(head);
