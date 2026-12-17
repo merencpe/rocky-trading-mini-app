@@ -253,6 +253,12 @@
     line-height:1.45;white-space:nowrap;font-variant-numeric:tabular-nums}
   .posbadge.be{background:rgba(247,201,72,.16);border-color:rgba(247,201,72,.75);color:#f7c948}
   .posbadge.trailing{background:rgba(45,212,191,.16);border-color:rgba(45,212,191,.7);color:#5eead4}
+  /* Stop Loss a vermelho no cartão (como o selo trailing chama a
+     atenção): valor vermelho; selo discreto verde se confirmado,
+     contorno âmbar se for só o SL de abertura não confirmado. */
+  .possl{color:#ff7a7e;font-weight:800}
+  .posbadge.slok{background:rgba(34,197,94,.10);border-color:rgba(74,222,128,.55);color:#4ade80}
+  .posbadge.slwarn{background:transparent;border-color:rgba(245,184,61,.75);color:#f7c948}
   .warn{color:#f7c948}
   .posdir{font-size:12px;font-weight:800;letter-spacing:.04em;margin:1px 0 5px}
   .posdir.long{color:#4ade80}.posdir.short{color:#ff7a7e}
@@ -1630,6 +1636,15 @@
       mark: snapNum(pick(p, ["markPrice","currentPrice","atual","lastPrice","price"])),
       tp: snapNum(pick(p, ["tp","takeProfit","takeProfitPrice","tpPrice"])),
       sl: snapNum(pick(p, ["sl","stopLoss","stopLossPrice","slPrice"])),
+      /* SL definido na abertura + confirmação (Worker/radar). sl
+         continua a ser só o stop autónomo real lido da Apex. */
+      openingSl: snapNum(pick(p, ["openingSl","openingStopLoss"])),
+      openingSlConfirmed: (function(){
+        var v = pick(p, ["openingSlConfirmed","openingStopLossConfirmed"]);
+        if (v === true || v === "true") return true;
+        if (v === false || v === "false") return false;
+        return null;
+      })(),
       pnl: snapNum(pick(p, ["pnl","pnlUsd","unrealizedPnl","profit","lucro"])),
       pnlPct: snapNum(pick(p, ["pnlPct","pnlPercent","pnlPercentage","roe","roi"])),
       partialClosedPct: snapNum(pick(p, ["partialClosedPct","closedPct","alreadyClosedPct"])),
@@ -2379,6 +2394,17 @@
         tg.CloudStorage.setItem("rocky_partial_closed_v1", JSON.stringify(partialStore), function(){});
     } catch(e){}
   }
+  /* SL a mostrar no cartão: stop autónomo real (pos.sl) tem
+     prioridade e conta como confirmado; sem ele, mostra o SL de
+     abertura (openingSl), confirmado só se openingSlConfirmed for
+     true — caso contrário é apenas o valor definido na abertura,
+     sem garantia de stop autónomo ativo. */
+  function slDisplayOf(pos){
+    if (pos.sl !== null) return { value: pos.sl, confirmed: true, opening: false };
+    if (pos.openingSl !== null && pos.openingSl !== undefined)
+      return { value: pos.openingSl, confirmed: pos.openingSlConfirmed === true, opening: true };
+    return { value: null, confirmed: false, opening: false };
+  }
   /* BE/BE+ já aplicado, lido do SL real face à entrada:
      LONG: SL >= entrada = BE; SL >= entrada+0,10% = BE+.
      SHORT: SL <= entrada = BE; SL <= entrada-0,10% = BE+. */
@@ -2574,10 +2600,17 @@
     var warn = $("sl-warn");
     var worse = hasValue && pos.sl !== null &&
       (pos.direction === "LONG" ? value < pos.sl : value > pos.sl);
+    var worseOpening = hasValue && pos.sl === null &&
+      pos.openingSl !== null && pos.openingSl !== undefined &&
+      (pos.direction === "LONG" ? value < pos.openingSl : value > pos.openingSl);
     if (worse) {
       warn.textContent = "⚠️ Já tens um SL melhor (" + fmtPrice(pos.sl) +
         " $). Confirmar SUBSTITUI esse SL por " + fmtPrice(value) +
         " $ e PIORA a proteção desta posição.";
+      warn.hidden = false;
+    } else if (worseOpening) {
+      warn.textContent = "⚠️ Esse trigger fica pior que o SL de abertura (" +
+        fmtPrice(pos.openingSl) + " $, não confirmado).";
       warn.hidden = false;
     } else { warn.hidden = true; warn.textContent = ""; }
     var coin = pos.symbol.slice(0, -4);
@@ -2627,8 +2660,10 @@
       var vals = action === "be_plus" ? [1, 2, 5, 10] : [20, 25, 50, 75];
       c.setAttribute("data-pct", vals[i]); c.textContent = vals[i] + "%";
     });
-    /* Definir SL: pré-preenche só o SL atual, se existir; sem SL o
-       campo vem vazio para o Pedro escrever o trigger exato. */
+    /* Definir SL: pré-preenche o SL real atual; sem stop confirmado,
+       pré-preenche o SL de abertura (reparação rápida do stop em
+       falta — continua a exigir confirmação do Pedro). Sem nenhum,
+       campo vazio para escrever o trigger exato. */
     $("sl-editor").hidden = action !== "set_sl";
     $("sl-editor-help").textContent = pos.direction === "LONG"
       ? "Escreve o preço exato do trigger (vírgula decimal, ex.: 0,003626). Num LONG tem de ficar abaixo do preço atual" +
@@ -2636,8 +2671,10 @@
       : "Escreve o preço exato do trigger (vírgula decimal, ex.: 39,57). Num SHORT tem de ficar acima do preço atual" +
         (pos.mark !== null ? " (" + fmtPrice(pos.mark) + " $)." : ".");
     $("sl-trigger").disabled = false;
-    $("sl-trigger").value = action === "set_sl" && pos.sl !== null
-      ? String(pos.sl).replace(".", ",") : "";
+    var slPrefill = pos.sl !== null ? pos.sl
+      : (pos.openingSl !== null && pos.openingSl !== undefined ? pos.openingSl : null);
+    $("sl-trigger").value = action === "set_sl" && slPrefill !== null
+      ? String(slPrefill).replace(".", ",") : "";
     $("sl-trigger").classList.remove("invalid");
     $("sl-error").hidden = true; $("sl-error").textContent = "";
     $("sl-warn").hidden = true; $("sl-warn").textContent = "";
@@ -2667,7 +2704,12 @@
         ? fmtPctValue(alreadyClosed) + "% da posição inicial · fica " + fmtPctValue(100 - alreadyClosed) + "%"
         : "0% (sem fecho parcial registado)");
     sheetRow(rows, "Take Profit atual", priceOrDash(pos.tp));
-    sheetRow(rows, "Stop Loss atual", priceOrDash(pos.sl));
+    var sheetSl = slDisplayOf(pos);
+    sheetRow(rows, "Stop Loss atual",
+      sheetSl.value === null ? "-"
+      : fmtPrice(sheetSl.value) + " $" + (sheetSl.confirmed
+          ? " (confirmado ✓)" : " (abertura · não confirmado ⚠)"),
+      sheetSl.value !== null && !sheetSl.confirmed ? "warn" : "risk");
     var beState = beStateOf(pos);
     /* Selo como no cartão: BE+ com fecho parcial lê-se "BE+ 10%"
        (a % é a já fechada), a verde; BE lê-se "BE 0,1%", a amarelo. */
@@ -3029,12 +3071,16 @@
     card.appendChild(dir);
 
     var rows = document.createElement("div"); rows.className = "posrows";
-    function row(label, value, badge){
+    function row(label, value, badge, valueCls){
       var line = document.createElement("div");
       if (badge) line.className = "posentryline";
       var left = document.createElement("span");
       var k = document.createElement("span"); k.className = "k"; k.textContent = label + ": ";
-      left.appendChild(k); left.appendChild(document.createTextNode(value));
+      left.appendChild(k);
+      if (valueCls) {
+        var v = document.createElement("span"); v.className = valueCls;
+        v.textContent = value; left.appendChild(v);
+      } else left.appendChild(document.createTextNode(value));
       line.appendChild(left);
       if (badge) line.appendChild(badge);
       rows.appendChild(line);
@@ -3043,7 +3089,27 @@
     row("Entrada", fmtPrice(pos.entry) + (pos.entry !== null ? " $" : ""), entryBadge);
     if (pos.mark !== null) row("Atual", fmtPrice(pos.mark) + " $");
     row("Take Profit", fmtPrice(pos.tp) + (pos.tp !== null ? " $" : ""));
-    row("Stop Loss", fmtPrice(pos.sl) + (pos.sl !== null ? " $" : ""));
+    /* Stop Loss a vermelho: confirmado = stop autónomo visível (ou
+       abertura confirmada pelo radar); só abertura = valor definido
+       na abertura, selo âmbar "não confirmado" — nunca afirmar
+       proteção que não foi lida. Sem nenhum dos dois, "-". */
+    var slDisp = slDisplayOf(pos);
+    var slBadge = null;
+    if (slDisp.value !== null) {
+      slBadge = document.createElement("span");
+      if (slDisp.confirmed) {
+        slBadge.className = "posbadge slok";
+        slBadge.textContent = "SL confirmado ✓";
+        slBadge.title = "Stop Loss autónomo visível na Apex";
+      } else {
+        slBadge.className = "posbadge slwarn";
+        slBadge.textContent = "SL abertura · não confirmado ⚠";
+        slBadge.title = "Valor definido na abertura; stop autónomo não visível — confirma na Apex ou repõe em Definir SL";
+      }
+    }
+    row("Stop Loss",
+      slDisp.value !== null ? fmtPrice(slDisp.value) + " $" : "-",
+      slBadge, slDisp.value !== null ? "possl" : null);
     card.appendChild(rows);
 
     var actions = document.createElement("div"); actions.className = "posactions";
@@ -3635,6 +3701,7 @@
       "<p>Ao confirmares aqui, o pedido entra na fila segura e o motor revalida saldo, preço e limite de posições antes de executar. Acompanhas o estado na app; não repitas enquanto estiver em curso.</p>" },
     posicoes: { title: "Posições reais · Apex", body:
       "<p>Os cartões vêm num <b>snapshot assinado gerado pelo bot</b> ao enviares <b>/app</b> no @merencpe_BOT: símbolo, PnL, direção e alavancagem, margem, entrada, atual, TP e SL.</p>" +
+      "<p>O <b>Stop Loss</b> aparece <b>a vermelho</b> no cartão. <b>SL confirmado ✓</b> = stop autónomo visível na Apex. <b>SL abertura · não confirmado ⚠</b> = só o valor definido na abertura, sem stop autónomo visível — não garante proteção; confirma na Apex ou repõe em <b>Definir SL</b> (vem pré-preenchido com esse valor). Sem valor, aparece <b>-</b>.</p>" +
       "<p><b>Fechar, BE, BE+, Fechar % e Definir SL</b> abrem a confirmação aqui na app. Em <b>Definir SL</b> escreves o preço trigger exato (vírgula decimal, ex.: 0,003626 ou 39,57): num <b>LONG</b> tem de ficar abaixo do preço atual e num <b>SHORT</b> acima; vês o SL atual, o novo trigger e o PnL % estimado no trigger antes de confirmar. Se já houver um SL melhor, a app avisa que confirmar substitui e piora a proteção. Serve para repor um SL em falta sem depender do BE/BE+.</p>" +
       "<p>Em <b>Fechar %</b> o campo vem em branco: escreves a percentagem conforme o mercado (por exemplo 20, entre 1% e 99%) ou usas os atalhos 20/25/50/75. Ao confirmares aqui na app, o pedido entra na fila segura e vês o estado sem a Mini App fechar — nada executa sem essa confirmação.</p>" +
       "<p><b>Fechar todas positivas</b> (verde) fecha só as posições com PnL positivo; <b>Fechar tudo</b> (vermelho) fecha positivas e negativas. Acima dos botões vês a <b>soma do PnL das positivas, das negativas e o total</b> em aberto — em $ com Valores Mostrados; com Ocultos, o $ fica mascarado (•••• $) e aparece a soma em %. Os dois pedem sempre a confirmação adicional <b>“Tem a certeza de que queres fechar…?”</b>, com os símbolos afetados e o PnL de cada um, antes de o pedido entrar na fila.</p>" +
