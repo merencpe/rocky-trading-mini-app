@@ -2570,7 +2570,7 @@
       sheetRow(rows, "Proteção", "BE " + fmtPctValue(Math.max(0, protPct || 0)) + "% já aplicado", "warn");
     else
       sheetRow(rows, "Proteção", "Sem BE/BE+ aplicado");
-    /* Trailing stop folgado: ativa aos +30% PnL, protege máximo−20.
+    /* Trailing stop folgado: ativa aos +30% PnL, protege máximo−25.
        Estado vem do motor (backend); % mostrada deriva do SL real. */
     if (pos.trailingStatus === "active" || pos.trailingStatus === "applied")
       sheetRow(rows, "Trailing stop",
@@ -2583,7 +2583,7 @@
         "Falhou a última tentativa — nova tentativa automática", "warn");
     else
       sheetRow(rows, "Trailing stop",
-        "Ativa aos +30% PnL · protege máximo −20 pontos");
+        "Ativa aos +30% PnL · protege máximo −25 pontos");
     if (action === "be")
       sheetRow(rows, "Novo Stop Loss", priceOrDash(pos.entry) + " (entrada)");
     else if (action === "be_plus")
@@ -2880,7 +2880,7 @@
       entryBadge.title = "Trailing stop ativo" +
         (pos.maxPnlPct !== null
           ? " · máximo PnL +" + fmtPctValue(pos.maxPnlPct) + "%" : "") +
-        " · protege máximo −20 pontos";
+        " · protege máximo −25 pontos";
     } else if (badgeBe === "BE+" && hasClosed) {
       entryBadge = document.createElement("span"); entryBadge.className = "posbadge";
       entryBadge.textContent = "BE+ " + fmtPctValue(badgeClosedPct) + "% ✓";
@@ -3511,7 +3511,7 @@
       "<p>Os cartões vêm num <b>snapshot assinado gerado pelo bot</b> ao enviares <b>/app</b> no @merencpe_BOT: símbolo, PnL, direção e alavancagem, margem, entrada, atual, TP e SL.</p>" +
       "<p><b>Fechar, BE, BE+ e Fechar %</b> abrem a confirmação aqui na app. Em <b>Fechar %</b> o campo vem em branco: escreves a percentagem conforme o mercado (por exemplo 20, entre 1% e 99%) ou usas os atalhos 20/25/50/75. Ao confirmares aqui na app, o pedido entra na fila segura e vês o estado sem a Mini App fechar — nada executa sem essa confirmação.</p>" +
       "<p><b>Fechar todas positivas</b> (verde) fecha só as posições com PnL positivo; <b>Fechar tudo</b> (vermelho) fecha positivas e negativas. Acima dos botões vês a <b>soma do PnL das positivas, das negativas e o total</b> em aberto — em $ com Valores Mostrados; com Ocultos, o $ fica mascarado (•••• $) e aparece a soma em %. Os dois pedem sempre a confirmação adicional <b>“Tem a certeza de que queres fechar…?”</b>, com os símbolos afetados e o PnL de cada um, antes de o pedido entrar na fila.</p>" +
-      "<p><b>Auto-proteção:</b> BE aos <b>+10%</b> de PnL (protege +1%), BE+ aos <b>+50%</b> (protege +20%) e <b>trailing stop folgado</b> aos <b>+30%</b>: o SL passa a proteger o <b>máximo PnL −20 pontos</b> (máx. +50% → protege +30%; máx. +80% → +60%), só sobe e nunca piora um SL já melhor. O selo <b>Trailing +X% ✓</b> no cartão mostra a % protegida pelo SL real.</p>" +
+      "<p><b>Auto-proteção:</b> BE aos <b>+10%</b> de PnL (protege +1%), BE+ aos <b>+50%</b> (protege +20%) e <b>trailing stop folgado</b> aos <b>+30%</b>: o SL passa a proteger o <b>máximo PnL −25 pontos</b> (máx. +30% → protege +5%; máx. +50% → protege +25%; máx. +80% → +55%), só sobe e nunca piora um SL já melhor. O selo <b>Trailing +X% ✓</b> no cartão mostra a % protegida pelo SL real.</p>" +
       "<p>Máx. <b>15 posições abertas</b>. Atualizar pede um snapshot novo ao bot.</p>" },
     historico: { title: "Histórico", body:
       "<p>As operações fechadas vêm no <b>snapshot que o bot gera</b> ao enviares <b>/app</b> no @merencpe_BOT: resultado total, quantas ganhaste e perdeste (e quanto), e cada operação com símbolo, direção, data e PnL.</p>" +
