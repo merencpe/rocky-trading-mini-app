@@ -309,6 +309,33 @@
   .pnl-cell.total .v.pos{color:#4ade80}.pnl-cell.total .v.neg{color:#ff7a7e}.pnl-cell.total .v.flat{color:var(--muted)}
   /* Fecho em massa: positivas (verde) / tudo (vermelho), sempre com confirmação */
   .bulk-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+  /* Regras de risco aprovadas: só avisos, nunca bloqueiam */
+  .riskrules{border:1px solid rgba(245,184,61,.45);background:rgba(245,184,61,.07);
+    border-radius:12px;padding:10px 11px;margin:0 0 10px}
+  .riskrules[hidden]{display:none}
+  .riskrules-head{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+  .riskrules-head b{font-size:11px;letter-spacing:.1em;color:#f7e3b0}
+  .riskrules-head span{font-size:11px;color:var(--muted);text-align:right}
+  .riskmeter{height:9px;border-radius:99px;background:#0a1830;border:1px solid var(--line);
+    overflow:hidden;margin:8px 0 6px}
+  .riskmeter-fill{height:100%;width:0;border-radius:99px;background:#4ade80;transition:width .3s}
+  .riskmeter-fill.warn{background:#f5b83d}.riskmeter-fill.over{background:#e5484d}
+  .riskrules-main{font-size:13px;line-height:1.45;color:#e8eef7}
+  .riskrules-main b{font-variant-numeric:tabular-nums}
+  .riskrules-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-top:7px;
+    font-size:12px;color:var(--muted);line-height:1.45}
+  .riskrules-grid b{color:#e8eef7;font-variant-numeric:tabular-nums}
+  .riskrules-note{margin-top:7px;font-size:11.5px;color:var(--faint);line-height:1.45}
+  .riskwarnings{margin:0 0 14px;background:rgba(245,184,61,.1);
+    border:1px solid rgba(245,184,61,.55);border-radius:11px;padding:9px 11px;
+    color:#f7e3b0;font-size:12.5px;line-height:1.5}
+  .riskwarnings[hidden]{display:none}
+  .riskwarnings div+div{margin-top:5px}
+  .harvest{border:1px solid rgba(34,197,94,.45);background:rgba(34,197,94,.07);
+    border-radius:12px;padding:10px 11px;margin:0 0 12px;font-size:12.5px;
+    line-height:1.55;color:#d9f5e3}
+  .harvest[hidden]{display:none}
+  .harvest b{font-variant-numeric:tabular-nums}
   .bulk-actions[hidden]{display:none}
   .bulk-btn{appearance:none;border:0;border-radius:11px;color:#fff;font:inherit;font-size:12.5px;
     font-weight:800;line-height:1.25;padding:9px 7px;cursor:pointer;min-height:44px}
@@ -507,7 +534,9 @@
 
       <div class="formview" id="formview">
         <div class="headrow"><h1>NOVA OPERAÇÃO</h1><button type="button" class="infobtn" data-info="limites" aria-haspopup="dialog" aria-label="Informação sobre os limites">i</button></div>
-        <p class="limits">Margem ≤ <b>3%</b> · máx. <b>15 posições</b> · até <b>10x</b> · <b>SL obrigatório</b></p>
+        <p class="limits">Margem ≤ <b>3%</b> · máx. <b>15 posições</b> · até <b>10x</b> · <b>SL obrigatório</b><br>
+        Regras (só avisos): alvo <b>6–8 posições</b> · margem normal <b>1–2%</b> · risco não protegido ≤ <b>5% da conta</b></p>
+        <div class="riskwarnings" id="trade-risk-warnings" role="status" hidden></div>
 
         <div class="acctvalues" aria-label="Valores da conta Apex">
           <div class="headrow" style="margin-bottom:10px"><h2>VALORES DA CONTA · APEX</h2><button type="button" class="infobtn" data-info="conta" aria-haspopup="dialog" aria-label="Informação sobre os valores da conta">i</button></div>
@@ -605,6 +634,7 @@
           <span class="sym" id="sum-symbol">BTCUSDT</span>
           <span class="dirbadge long" id="sum-dir">BUY · LONG</span>
         </div>
+        <div class="riskwarnings" id="summary-risk-warnings" role="status" hidden></div>
         <div class="confirm-top" aria-label="Confirmar operação sem fazer scroll">
           <button type="button" class="back" id="btn-back">Voltar e editar</button>
           <button type="button" class="confirm long" id="btn-confirm">Confirmar aqui na app</button>
@@ -648,6 +678,13 @@
             <div class="v flat" id="pnl-total-sum">•••• $</div>
           </div>
         </div>
+        <section class="riskrules" id="risk-rules" aria-label="Medidor de risco total, só avisos" hidden>
+          <div class="riskrules-head"><b>RISCO TOTAL · AVISOS</b><span>não bloqueia</span></div>
+          <div class="riskmeter" aria-hidden="true"><div class="riskmeter-fill" id="risk-meter-fill"></div></div>
+          <div class="riskrules-main" id="risk-rules-main"></div>
+          <div class="riskrules-grid" id="risk-rules-grid"></div>
+          <div class="riskrules-note" id="risk-rules-note"></div>
+        </section>
         <div class="bulk-actions" id="bulk-actions" hidden>
           <button type="button" class="bulk-btn positive" id="btn-close-positive" disabled>
             Fechar POSITIVAS <span class="bulk-count" id="bulk-positive-count">(0)</span><small id="bulk-positive-sub">sem posições positivas</small>
@@ -707,6 +744,7 @@
             </div>
           </div>
         </div>
+        <div class="harvest" id="harvest-summary" hidden></div>
         <div id="history-list"></div>
         <button type="button" class="primarybtn" id="btn-refresh-history" style="margin-top:6px">
           Atualizar histórico
@@ -1256,6 +1294,7 @@
     var p = parseNum(el.balancepct.value), l = parseNum(el.leverage.value);
     el.ordervalue.value = (isFinite(p) && isFinite(l) && p > 0 && l > 0) ? fmt(p * l, 2) : "0,00";
     renderTradingValues();
+    if (typeof renderTradeWarnings === "function") renderTradeWarnings();
   }
   ["balancepct","leverage"].forEach(function(f){
     el[f].addEventListener("input", function(){ clearErr(f); updateOrderValue(); });
@@ -1382,6 +1421,8 @@
       sumCell("sum-gain", "•••••• $", "+" + fmt(gainPct, 2) + "% do saldo — Valores Ocultos");
     $("sum-rr").textContent = (v.tp === null) ? "— (sem TP)" : "1 : " + fmt(v.tp / v.sl, 2);
 
+    fillWarnings("summary-risk-warnings",
+      tradeWarningsList(v.balancePct, v.leverage, v.sl));
     var confirm = $("btn-confirm");
     confirm.className = "confirm " + (isLong ? "long" : "short");
     if (canAct()) {
@@ -1645,6 +1686,13 @@
         if (v === false || v === "false") return false;
         return null;
       })(),
+      marginPctEquity: snapNum(pick(p, ["marginPctEquity"])),
+      riskToSlPctEquity: snapNum(pick(p, ["riskToSlPctEquity"])),
+      downsideToSlPctEquity: snapNum(pick(p, ["downsideToSlPctEquity"])),
+      protectedProfitPctEquity: snapNum(pick(p, ["protectedProfitPctEquity"])),
+      slRiskStatus: ["confirmed","opening_unconfirmed","missing"].indexOf(
+        String(pick(p, ["slRiskStatus"]) || "")) >= 0
+        ? String(pick(p, ["slRiskStatus"])) : null,
       pnl: snapNum(pick(p, ["pnl","pnlUsd","unrealizedPnl","profit","lucro"])),
       pnlPct: snapNum(pick(p, ["pnlPct","pnlPercent","pnlPercentage","roe","roi"])),
       partialClosedPct: snapNum(pick(p, ["partialClosedPct","closedPct","alreadyClosedPct"])),
@@ -1679,6 +1727,7 @@
       symbol: sym, direction: direction,
       leverage: snapNum(pick(h, ["leverage","lev","alavancagem"])),
       margin: margin, pnl: pnl, pnlPct: pnlPct,
+      pnlPctEquity: snapNum(pick(h, ["pnlPctEquity"])),
       entry: snapNum(pick(h, ["entryPrice","entry_price","entry","entrada","avgEntryPrice","openPrice"])),
       exit: snapNum(pick(h, ["exitPrice","exit_price","closePrice","close_price","closedPrice","saida","avgExitPrice"])),
       closedAt: snapTime(pick(h, ["closedAt","closeTime","closed_at","exitTime","date","data","timestamp","ts","time","updatedAt"]))
@@ -1755,7 +1804,9 @@
           positions: positions,
           history: history,
           historySummary: parseHistorySummary(snapshotObj, rawHistory ? rawHistory.summary : null),
-          totals: parseOpenTotals(snapshotObj)
+          totals: parseOpenTotals(snapshotObj),
+          riskRules: (snapshotObj.riskRules && typeof snapshotObj.riskRules === "object")
+            ? snapshotObj.riskRules : null
         };
         snapshotState = (snapshot.expiresAt && Date.now() > snapshot.expiresAt) ? "expired" : "ok";
       }
@@ -2433,6 +2484,229 @@
     if (!pos.entry || pos.sl === null || !pos.leverage) return null;
     var diff = pos.direction === "LONG" ? pos.sl - pos.entry : pos.entry - pos.sl;
     return diff / pos.entry * 100 * pos.leverage;
+  }
+
+  /* ---------- Regras de risco aprovadas: SÓ avisos ----------
+     Alvo 6–8 posições; margem normal 1–2% (3% só excecional);
+     risco total não protegido até 5% da conta; perda realizada
+     diária de 3% da conta = parar novas; retirar 50% dos lucros
+     realizados; 300 € segurança + 250 € DCA separados. Nada aqui
+     bloqueia confirmar: os avisos aparecem no formulário, no
+     resumo e no medidor em Posições. O backend calcula em % da
+     equity (sem $), por isso funciona com Valores Ocultos. */
+  function lisbonDayKey(ms){
+    try {
+      return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon",
+        year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+    } catch(e) { return new Date(ms).toISOString().slice(0, 10); }
+  }
+  function realizedFallback(rows){
+    var base = accountBase();
+    var complete = rows.every(function(h){
+      return h.pnlPctEquity !== null ||
+        (showValues && base && h.pnl !== null);
+    });
+    var pct = null, usd = null;
+    if (complete) {
+      pct = rows.reduce(function(a, h){
+        return a + (h.pnlPctEquity !== null ? h.pnlPctEquity
+          : h.pnl / base.value * 100);
+      }, 0);
+      if (showValues && rows.every(function(h){ return h.pnl !== null; }))
+        usd = rows.reduce(function(a, h){ return a + h.pnl; }, 0);
+    }
+    return { count: rows.length, complete: complete, pnl: usd,
+      pnlPctEquity: pct,
+      suggestedWithdraw: (usd !== null && usd > 0) ? usd / 2 : null,
+      suggestedWithdrawPctEquity: (pct !== null && pct > 0) ? pct / 2 : null };
+  }
+  function currentRiskRules(){
+    if (snapshotState !== "ok" || !snapshot) return null;
+    var rr = snapshot.riskRules;
+    if (rr && rr.positions && typeof rr.positions.count === "number") return rr;
+    /* Reserva para snapshot do bot sem riskRules: deriva do que há,
+       sem inventar risco onde falta SL/tamanho/equity. */
+    var risk = 0, downside = 0, protectedProfit = 0, unknown = 0,
+        confirmed = 0, unconfirmed = 0, missing = 0, beTrailing = 0;
+    snapshot.positions.forEach(function(pos){
+      var disp = slDisplayOf(pos);
+      if (disp.value === null) missing++;
+      else if (disp.confirmed) confirmed++;
+      else unconfirmed++;
+      if (pos.riskToSlPctEquity === null) unknown++;
+      else risk += pos.riskToSlPctEquity;
+      if (pos.downsideToSlPctEquity !== null) downside += pos.downsideToSlPctEquity;
+      if (pos.protectedProfitPctEquity !== null)
+        protectedProfit += pos.protectedProfitPctEquity;
+      if (beStateOf(pos) || pos.trailingStatus === "active" ||
+          pos.trailingStatus === "applied") beTrailing++;
+    });
+    var history = snapshot.history || [];
+    var today = lisbonDayKey(Date.now());
+    var todayRows = history.filter(function(h){
+      return h.closedAt && lisbonDayKey(h.closedAt) === today;
+    });
+    var weekRows = history.filter(function(h){
+      return h.closedAt && Date.now() - h.closedAt <= 7 * 24 * 60 * 60 * 1000;
+    });
+    var daily = realizedFallback(todayRows);
+    daily.date = today; daily.limitLossPctEquity = 3;
+    daily.stopNew = daily.pnlPctEquity !== null && daily.pnlPctEquity <= -3;
+    return {
+      advisoryOnly: true,
+      positions: { count: snapshot.positions.length, targetMin: 6,
+        targetMax: 8, aboveTarget: snapshot.positions.length > 8,
+        atOrAboveTarget: snapshot.positions.length >= 8 },
+      margin: { normalMinPct: 1, normalMaxPct: 2, exceptionalPct: 3 },
+      unprotectedRiskPctEquity: risk,
+      downsideToSlPctEquity: downside,
+      protectedProfitPctEquity: protectedProfit,
+      riskLimitPctEquity: 5, riskComplete: unknown === 0,
+      unknownRiskCount: unknown, confirmedSlCount: confirmed,
+      openingUnconfirmedCount: unconfirmed, missingSlCount: missing,
+      beOrTrailingCount: beTrailing,
+      dailyRealized: daily,
+      harvest: { basis: "history_read_last_50", readCount: history.length,
+        today: daily, last7Days: realizedFallback(weekRows),
+        historyRead: realizedFallback(history), withdrawPct: 50 }
+    };
+  }
+  function fmtAcctPct(n, signed){
+    if (n === null || n === undefined || !isFinite(n)) return "—";
+    return (signed ? fmtSigned(n, 2) : fmt(n, 2)) + "% da conta";
+  }
+  function renderRiskRules(){
+    var box = $("risk-rules");
+    if (!box) return;
+    var rr = currentRiskRules();
+    if (!rr) { box.hidden = true; return; }
+    box.hidden = false;
+    var risk = rr.unprotectedRiskPctEquity;
+    var fill = $("risk-meter-fill");
+    fill.style.width = Math.min(100, Math.max(0, risk / 5 * 100)) + "%";
+    fill.className = "riskmeter-fill" +
+      (risk >= 5 ? " over" : risk >= 3.5 ? " warn" : "");
+    var main = $("risk-rules-main");
+    main.innerHTML = "";
+    var strong = document.createElement("b");
+    strong.textContent = (rr.riskComplete ? "" : "≥ ") + fmt(risk, 2) + "%";
+    main.appendChild(document.createTextNode("Risco não protegido até ao SL: "));
+    main.appendChild(strong);
+    main.appendChild(document.createTextNode(" de 5% da conta" +
+      (risk >= 5 ? " — acima da regra ⚠" : "")));
+    var daily = rr.dailyRealized || {};
+    var grid = $("risk-rules-grid"); grid.innerHTML = "";
+    function cell(label, value){
+      var d = document.createElement("div");
+      d.appendChild(document.createTextNode(label + ": "));
+      var b = document.createElement("b"); b.textContent = value;
+      d.appendChild(b); grid.appendChild(d);
+    }
+    cell("Posições", rr.positions.count + " (alvo 6–8)");
+    cell("BE/trailing", String(rr.beOrTrailingCount || 0));
+    cell("SL confirmado", String(rr.confirmedSlCount || 0));
+    cell("SL abertura não confirmado", String(rr.openingUnconfirmedCount || 0));
+    if (rr.missingSlCount) cell("Sem SL", String(rr.missingSlCount) + " ⚠");
+    cell("Lucro protegido pelo SL", fmtAcctPct(rr.protectedProfitPctEquity, true));
+    cell("Realizado hoje", daily.pnlPctEquity === null || daily.pnlPctEquity === undefined
+      ? "sem leitura completa" : fmtAcctPct(daily.pnlPctEquity, true));
+    $("risk-rules-note").textContent =
+      (rr.positions.aboveTarget
+        ? "⚠ Acima do alvo: regra é não abrir novas até baixar para 8. "
+        : rr.positions.atOrAboveTarget
+          ? "⚠ No limite do alvo (8): abrir outra passa para 9. " : "") +
+      (daily.stopNew
+        ? "⚠ Perda realizada de hoje ≥3% da conta: parar novas aberturas hoje. " : "") +
+      (!rr.riskComplete
+        ? "Risco incompleto: " + rr.unknownRiskCount +
+          " posição(ões) sem SL/tamanho para calcular — o total é um mínimo. " : "") +
+      "Risco = perda face à entrada se o SL disparar (SL confirmado; sem ele, SL de abertura). " +
+      "300 € segurança + 250 € DCA BTC separados do trading.";
+  }
+  function tradeWarningsList(balancePct, leverage, slPct){
+    var warnings = [];
+    var rr = currentRiskRules();
+    if (rr && rr.positions.atOrAboveTarget)
+      warnings.push("⚠ Já tens " + rr.positions.count +
+        " posições (alvo 6–8): a regra é não abrir novas até baixar para 8.");
+    if (isFinite(balancePct) && balancePct > 2)
+      warnings.push("⚠ Margem de " + fmt(balancePct, 2) +
+        "%: o normal é 1–2%; 3% só em sinal excecional.");
+    if (rr && isFinite(balancePct) && isFinite(leverage) && isFinite(slPct) &&
+        balancePct > 0 && leverage > 0 && slPct > 0) {
+      var newRisk = balancePct * leverage * slPct / 100;
+      var projected = rr.unprotectedRiskPctEquity + newRisk;
+      if (projected > 5)
+        warnings.push("⚠ Risco não protegido passaria para " +
+          (rr.riskComplete ? "" : "pelo menos ") + fmt(projected, 2) +
+          "% da conta (regra: máx. 5%). Esta operação arrisca " +
+          fmt(newRisk, 2) + "% até ao SL.");
+    }
+    if (rr && rr.dailyRealized && rr.dailyRealized.stopNew)
+      warnings.push("⚠ Perda realizada de hoje já é " +
+        fmtAcctPct(rr.dailyRealized.pnlPctEquity, true) +
+        ": a regra é parar novas aberturas hoje.");
+    if (warnings.length)
+      warnings.push("Avisos apenas — não bloqueia; a decisão é tua.");
+    return warnings;
+  }
+  function fillWarnings(id, warnings){
+    var box = $(id);
+    if (!box) return;
+    box.innerHTML = "";
+    warnings.forEach(function(w){
+      var d = document.createElement("div"); d.textContent = w;
+      box.appendChild(d);
+    });
+    box.hidden = !warnings.length;
+  }
+  function renderTradeWarnings(){
+    fillWarnings("trade-risk-warnings", tradeWarningsList(
+      parseNum(el.balancepct.value), parseNum(el.leverage.value),
+      parseNum(el.sl.value)));
+  }
+  function renderHarvest(){
+    var box = $("harvest-summary");
+    if (!box) return;
+    var rr = currentRiskRules();
+    var h = rr && rr.harvest;
+    if (!h || !h.historyRead) { box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = "";
+    function line(label, sum){
+      var d = document.createElement("div");
+      d.appendChild(document.createTextNode(label + ": "));
+      var b = document.createElement("b");
+      b.textContent = sum.pnlPctEquity === null || sum.pnlPctEquity === undefined
+        ? "sem leitura completa"
+        : fmtAcctPct(sum.pnlPctEquity, true) +
+          ((showValues && sum.pnl !== null && sum.pnl !== undefined)
+            ? " (" + fmtSigned(sum.pnl, 2) + " $)" : "");
+      d.appendChild(b);
+      if (sum.suggestedWithdrawPctEquity !== null &&
+          sum.suggestedWithdrawPctEquity !== undefined) {
+        d.appendChild(document.createTextNode(" · retirar 50%: "));
+        var w = document.createElement("b");
+        w.textContent = fmtAcctPct(sum.suggestedWithdrawPctEquity, false) +
+          ((showValues && sum.suggestedWithdraw !== null &&
+            sum.suggestedWithdraw !== undefined)
+            ? " (" + fmt(sum.suggestedWithdraw, 2) + " $)" : " (•••• $)");
+        d.appendChild(w);
+      }
+      box.appendChild(d);
+    }
+    var title = document.createElement("div");
+    var tb = document.createElement("b");
+    tb.textContent = "COLHEITA DE LUCROS · retirar 50%";
+    title.appendChild(tb); box.appendChild(title);
+    line("Hoje", h.today || {});
+    line("Últimos 7 dias", h.last7Days || {});
+    line("Histórico lido (" + (h.readCount || 0) + " fechos)", h.historyRead || {});
+    var note = document.createElement("div");
+    note.textContent = "Só lembrete/resumo: a app não retira dinheiro. " +
+      "Percentagens da conta atual; histórico lido = últimos 50 fechos. " +
+      "300 € segurança + 250 € DCA BTC separados do trading.";
+    box.appendChild(note);
   }
   function recordPartial(pos, pctNow){
     var prev = partialClosedOf(pos) || 0;
@@ -3129,6 +3403,8 @@
     var refresh = $("btn-refresh-positions");
     list.innerHTML = "";
     updateBulkButtons();
+    renderRiskRules();
+    renderTradeWarnings();
     if (snapshotState === "none") { box.hidden = true; $("pos-empty").hidden = false; return; }
     box.hidden = false; $("pos-empty").hidden = true;
     $("btn-positions").hidden = true;
@@ -3234,6 +3510,7 @@
     var content = $("hist-content"), empty = $("hist-empty"), list = $("history-list");
     var history = (snapshotState === "ok" && snapshot) ? snapshot.history : null;
     if (!history || !history.length) {
+      if ($("harvest-summary")) $("harvest-summary").hidden = true;
       content.hidden = true; empty.hidden = false; list.innerHTML = "";
       var title = $("hist-empty-title"), text = $("hist-empty-text");
       if (snapshotState === "ok" && history) {
@@ -3315,6 +3592,7 @@
     $("hist-losses-amt").textContent = !showValues ? "•••• $"
       : (losses === 0 ? fmtSigned(0, 2) + " $" : lossPnl ? fmtSigned(lossSum, 2) + " $" : "—");
 
+    renderHarvest();
     list.innerHTML = "";
     history.forEach(function(h){ list.appendChild(buildHistoryCard(h)); });
   }
@@ -3531,7 +3809,9 @@
       issuedAt: snapTime(obj.issuedAt), expiresAt: snapTime(obj.expiresAt),
       readAt: snapTime(obj.readAt), stale: false,
       account: parseAccount(obj), positions: positions, history: history,
-      historySummary: null, totals: parseOpenTotals(obj)
+      historySummary: null, totals: parseOpenTotals(obj),
+      riskRules: (obj.riskRules && typeof obj.riskRules === "object")
+        ? obj.riskRules : null
     };
     snapshotState = "ok"; backendAccountLoaded = true;
     $("outside").hidden = true;
@@ -3668,7 +3948,8 @@
       "<ul><li>Margem até <b>3% do saldo</b> por operação</li>" +
       "<li>Máx. <b>15 posições abertas</b> (a 16.ª abertura é bloqueada; margem total máx. 45% do saldo)</li>" +
       "<li>Alavancagem até <b>10x</b></li>" +
-      "<li><b>SL obrigatório</b> · <b>TP opcional</b> (máx. 1)</li></ul>" },
+      "<li><b>SL obrigatório</b> · <b>TP opcional</b> (máx. 1)</li></ul>" +
+      "<p><b>Regras só de aviso (não bloqueiam):</b> alvo 6–8 posições; margem normal 1–2% (3% só excecional); risco total não protegido até 5% da conta; perda realizada diária de 3% da conta = parar novas; retirar 50% dos lucros realizados. 300 € segurança + 250 € DCA BTC separados do trading.</p>" },
     conta: { title: "Valores da conta · Apex", body:
       "<p>Saldo/equity e disponível vêm do <b>snapshot do bot</b>. A partir deles a app calcula:</p>" +
       "<ul><li><b>Margem calculada</b> = % do saldo × saldo</li>" +
@@ -3706,10 +3987,12 @@
       "<p>Em <b>Fechar %</b> o campo vem em branco: escreves a percentagem conforme o mercado (por exemplo 20, entre 1% e 99%) ou usas os atalhos 20/25/50/75. Ao confirmares aqui na app, o pedido entra na fila segura e vês o estado sem a Mini App fechar — nada executa sem essa confirmação.</p>" +
       "<p><b>Fechar todas positivas</b> (verde) fecha só as posições com PnL positivo; <b>Fechar tudo</b> (vermelho) fecha positivas e negativas. Acima dos botões vês a <b>soma do PnL das positivas, das negativas e o total</b> em aberto — em $ com Valores Mostrados; com Ocultos, o $ fica mascarado (•••• $) e aparece a soma em %. Os dois pedem sempre a confirmação adicional <b>“Tem a certeza de que queres fechar…?”</b>, com os símbolos afetados e o PnL de cada um, antes de o pedido entrar na fila.</p>" +
       "<p><b>Auto-proteção:</b> BE aos <b>+10%</b> de PnL (protege +1%), BE+ aos <b>+50%</b> (protege +20%) e <b>trailing stop folgado</b> aos <b>+30%</b>: o SL passa a proteger o <b>máximo PnL −25 pontos</b> (máx. +30% → protege +5%; máx. +50% → protege +25%; máx. +80% → +55%), só sobe e nunca piora um SL já melhor. O selo <b>Trailing +X% ✓</b> no cartão mostra a % protegida pelo SL real.</p>" +
+      "<p><b>Medidor de risco:</b> risco não protegido = perda face à entrada se o SL disparar, em % da conta atual (SL autónomo confirmado; sem ele, o SL de abertura, assinalado). BE/trailing contam risco 0 e o lucro protegido aparece à parte. Sem SL, o risco é desconhecido e o total é um mínimo. Regra: até <b>5% da conta</b>, alvo <b>6–8 posições</b> — só avisos, nunca bloqueia.</p>" +
       "<p>Máx. <b>15 posições abertas</b>. Atualizar pede um snapshot novo ao bot.</p>" },
     historico: { title: "Histórico", body:
       "<p>As operações fechadas vêm no <b>snapshot que o bot gera</b> ao enviares <b>/app</b> no @merencpe_BOT: resultado total, quantas ganhaste e perdeste (e quanto), e cada operação com símbolo, direção, data e PnL.</p>" +
       "<p><b>Verde</b> = ganho, <b>vermelho</b> = perda. Com Valores Ocultos o PnL em $ fica mascarado (•••• $) e o <b>PnL em %</b> continua visível; com <b>VER</b> aparecem os dois.</p>" +
+      "<p><b>Colheita:</b> resumo do realizado hoje, 7 dias e histórico lido (últimos 50 fechos), com o lembrete de retirar <b>50% dos lucros</b>. A app não retira dinheiro.</p>" +
       "<p>Atualizar pede um snapshot novo ao bot.</p>" },
     calculadora: { title: "Calculadora de risco", body:
       "<p>Divide o <b>% total para arriscar</b> por 1 até N trades (máx. 15) e mostra % e USDT por trade, a partir do saldo do snapshot do bot. PnL não realizado = soma das posições abertas do snapshot.</p>" +
