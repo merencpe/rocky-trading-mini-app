@@ -267,6 +267,7 @@
   .act.be{background:linear-gradient(180deg,#f7c948,#d99a16);color:#231a02}
   .act.beplus{background:linear-gradient(180deg,#1f9d63,#157347)}
   .act.closepct{background:transparent;border:1.5px solid #1f9d63;color:#4ade80}
+  .act.setsl{grid-column:1/-1;background:transparent;border:1.5px solid var(--amber);color:#f7c948}
   .act:active{transform:translateY(1px)}
   .act:disabled{opacity:.55;cursor:not-allowed;transform:none}
   .snapnote{color:var(--faint);font-size:12.5px;line-height:1.55;text-align:center;margin:2px 0 0}
@@ -345,6 +346,7 @@
   .sheet-confirm.be{background:linear-gradient(180deg,#f7c948,#d99a16);color:#231a02}
   .sheet-confirm.beplus{background:linear-gradient(180deg,#1f9d63,#157347)}
   .sheet-confirm.closepct{background:transparent;border:1.5px solid #1f9d63;color:#4ade80}
+  .sheet-confirm.setsl{background:linear-gradient(180deg,#f7c948,#d99a16);color:#231a02}
   .sheet-confirm:disabled{opacity:.55;cursor:not-allowed}
   /* Fechar % editável: campo em branco + atalhos, dentro da folha */
   .pct-editor{margin:0 0 14px;background:#060f1e;border:1px solid rgba(31,157,99,.55);
@@ -364,6 +366,14 @@
   .pct-chips .chip.on{background:#157347;color:#fff;border-color:#22c55e}
   .pct-err{margin:10px 0 0;color:#ff9a9d;font-size:13.5px;line-height:1.45}
   .pct-err[hidden]{display:none}
+  /* Definir SL: preço trigger editável (vírgula decimal aceite) */
+  .sl-editor{border-color:rgba(245,184,61,.65)}
+  .sl-editor .pct-field input{border-color:var(--amber);font-size:20px}
+  .sl-editor .pct-field input:focus{border-color:#f7c948;box-shadow:0 0 0 3px rgba(245,184,61,.25)}
+  .sl-editor .pct-field .unit{color:#f7c948}
+  .sl-warn{margin:10px 0 0;background:rgba(245,184,61,.12);border:1px solid rgba(245,184,61,.6);
+    border-radius:10px;padding:9px 11px;color:#f7e3b0;font-size:13px;line-height:1.5}
+  .sl-warn[hidden]{display:none}
   .sheet-cancel:active,.sheet-confirm:active{transform:translateY(1px)}
   .sheet-cancel:disabled{opacity:.55;cursor:not-allowed}
   /* Botão de informação (i): explicações atrás de um toque */
@@ -652,7 +662,7 @@
         <b id="pos-empty-title">Sem snapshot do bot, não há posições para mostrar aqui.</b><br>
         <span id="pos-explain">Abre pelo <b>/app</b> no <b>@merencpe_BOT</b> para veres os cartões aqui. Botões de gestão:</span>
         <div class="managechips" aria-label="Botões de gestão no bot">
-          <span>Fechar</span><span>BE</span><span>BE+</span><span>Fechar %</span><span>Fechar todas positivas</span><span>Fechar tudo</span>
+          <span>Fechar</span><span>BE</span><span>BE+</span><span>Fechar %</span><span>Definir SL</span><span>Fechar todas positivas</span><span>Fechar tudo</span>
         </div>
         Nada executa logo: confirmação primeiro.
       </div>
@@ -732,6 +742,18 @@
           <button type="button" class="chip" data-pct="75">75%</button>
         </div>
         <p class="pct-err" id="pct-error" role="alert" hidden></p>
+      </div>
+      <div class="pct-editor sl-editor" id="sl-editor" hidden>
+        <label for="sl-trigger">Preço trigger do novo Stop Loss
+          <small id="sl-editor-help">Escreve o preço exato do trigger. Podes usar vírgula decimal (ex.: 0,003626).</small>
+        </label>
+        <div class="pct-field">
+          <input id="sl-trigger" placeholder="Preço trigger" inputmode="decimal" autocomplete="off"
+                 aria-describedby="sl-error sl-warn" aria-label="Preço trigger do novo Stop Loss" />
+          <span class="unit" aria-hidden="true">$</span>
+        </div>
+        <p class="pct-err" id="sl-error" role="alert" hidden></p>
+        <p class="sl-warn" id="sl-warn" role="alert" hidden></p>
       </div>
       <div class="sheet-actions sheet-actions-top" aria-label="Confirmar sem fazer scroll">
         <button type="button" class="sheet-cancel" id="sheet-cancel">Cancelar</button>
@@ -2410,7 +2432,9 @@
     be_plus:  { label: "Mover SL para BE+",   verb: "Mover SL para BE+", cls: "beplus",
                 sub: "Move o Stop Loss para ligeiramente a teu favor além da entrada, para cobrir taxas." },
     close_pct: { label: "Fechar %",            verb: "Fechar %", cls: "closepct",
-                sub: "Fecha a percentagem que escolheres ao preço de mercado; o resto fica aberto com o TP/SL atuais." }
+                sub: "Fecha a percentagem que escolheres ao preço de mercado; o resto fica aberto com o TP/SL atuais." },
+    set_sl:   { label: "Definir SL",          verb: "Definir SL", cls: "setsl",
+                sub: "Define o Stop Loss desta posição no preço trigger que escreveres. Se já houver um SL, este substitui-o." }
   };
   function sheetRow(rows, label, value, cls){
     var line = document.createElement("div"); line.className = "srow";
@@ -2514,9 +2538,82 @@
       if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.selectionChanged(); } catch(e){} }
     });
   });
+  /* Definir SL: trigger manual exato (vírgula decimal aceite).
+     LONG exige trigger abaixo do preço atual; SHORT acima. Se já
+     houver um SL melhor, avisa que confirmar substitui/piora — mas
+     a decisão é do Pedro. PnL % estimado no trigger usa a
+     alavancagem da posição (como o selo de proteção). */
+  function triggerPnlPct(pos, trigger){
+    if (!pos.entry || !pos.leverage || !isFinite(trigger)) return null;
+    var diff = pos.direction === "LONG" ? trigger - pos.entry : pos.entry - trigger;
+    return diff / pos.entry * 100 * pos.leverage;
+  }
+  function updateSetSlUI(){
+    if (!pendingAction || pendingAction.action !== "set_sl") return null;
+    var pos = pendingAction.pos;
+    var input = $("sl-trigger"), raw = input.value.trim().replace(/\s/g, "");
+    var numeric = /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(raw);
+    var value = numeric ? parseNum(raw) : NaN;
+    var hasValue = isFinite(value) && value > 0;
+    var dirOk = hasValue && pos.mark !== null &&
+      (pos.direction === "LONG" ? value < pos.mark : value > pos.mark);
+    var valid = hasValue && dirOk;
+    pendingAction.triggerPrice = valid ? value : null;
+    var err = $("sl-error");
+    if (raw === "" || valid) { err.hidden = true; err.textContent = ""; input.classList.remove("invalid"); }
+    else {
+      err.textContent = !hasValue
+        ? "Escreve um preço trigger válido maior que zero — por exemplo 0,003626 ou 39,57 (vírgula decimal, sem separador de milhares)."
+        : pos.mark === null
+          ? "Preço atual indisponível neste snapshot — atualiza as posições antes de definires o SL."
+          : pos.direction === "LONG"
+            ? "Num LONG o trigger tem de ficar ABAIXO do preço atual (" + fmtPrice(pos.mark) + " $). Esse valor dispararia já."
+            : "Num SHORT o trigger tem de ficar ACIMA do preço atual (" + fmtPrice(pos.mark) + " $). Esse valor dispararia já.";
+      err.hidden = false; input.classList.add("invalid");
+    }
+    var warn = $("sl-warn");
+    var worse = hasValue && pos.sl !== null &&
+      (pos.direction === "LONG" ? value < pos.sl : value > pos.sl);
+    if (worse) {
+      warn.textContent = "⚠️ Já tens um SL melhor (" + fmtPrice(pos.sl) +
+        " $). Confirmar SUBSTITUI esse SL por " + fmtPrice(value) +
+        " $ e PIORA a proteção desta posição.";
+      warn.hidden = false;
+    } else { warn.hidden = true; warn.textContent = ""; }
+    var coin = pos.symbol.slice(0, -4);
+    $("sheet-title").textContent = hasValue
+      ? "Definir SL " + fmtPrice(value) + " · " + coin
+      : "Definir SL · " + coin;
+    if (pendingAction.afterCell)
+      pendingAction.afterCell.textContent = hasValue
+        ? fmtPrice(value) + " $ (trigger)" : "Escreve o preço trigger acima";
+    if (pendingAction.pnlTriggerCell) {
+      var est = hasValue ? triggerPnlPct(pos, value) : null;
+      pendingAction.pnlTriggerCell.textContent = !hasValue
+        ? "Escreve o preço trigger acima"
+        : est !== null
+          ? fmtSigned(est, 2) + "% PnL estimado no trigger" +
+            (pos.leverage ? " (" + fmt(pos.leverage, pos.leverage % 1 ? 1 : 0) + "X, sem taxas/slippage)" : "")
+          : "— (sem entrada/alavancagem no snapshot)";
+      pendingAction.pnlTriggerCell.className =
+        est === null || est === 0 ? "" : est > 0 ? "gain" : "risk";
+    }
+    var confirmBtn = $("sheet-confirm");
+    if (!canAct()) { confirmBtn.disabled = true; confirmBtn.textContent = "Abre pelo /app no bot para enviar"; }
+    else if (valid) {
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = "Confirmar: Definir SL a " + fmtPrice(value) + " $";
+    } else {
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = raw === "" ? "Escreve o preço trigger do SL"
+        : "Trigger inválido para " + pos.direction;
+    }
+    return valid ? value : null;
+  }
+  $("sl-trigger").addEventListener("input", updateSetSlUI);
   function openActionSheet(pos, action, btn){
     var info = ACTION_INFO[action]; if (!info) return;
-    pendingAction = { pos: pos, action: action, closePct: null, bePlusPct: null, afterCell: null };
+    pendingAction = { pos: pos, action: action, closePct: null, bePlusPct: null, triggerPrice: null, afterCell: null, pnlTriggerCell: null };
     sheetReturnFocus = btn || null;
     /* Campo sempre em branco ao abrir Fechar %: o valor é escolhido
        no momento, conforme o mercado. */
@@ -2530,6 +2627,20 @@
       var vals = action === "be_plus" ? [1, 2, 5, 10] : [20, 25, 50, 75];
       c.setAttribute("data-pct", vals[i]); c.textContent = vals[i] + "%";
     });
+    /* Definir SL: pré-preenche só o SL atual, se existir; sem SL o
+       campo vem vazio para o Pedro escrever o trigger exato. */
+    $("sl-editor").hidden = action !== "set_sl";
+    $("sl-editor-help").textContent = pos.direction === "LONG"
+      ? "Escreve o preço exato do trigger (vírgula decimal, ex.: 0,003626). Num LONG tem de ficar abaixo do preço atual" +
+        (pos.mark !== null ? " (" + fmtPrice(pos.mark) + " $)." : ".")
+      : "Escreve o preço exato do trigger (vírgula decimal, ex.: 39,57). Num SHORT tem de ficar acima do preço atual" +
+        (pos.mark !== null ? " (" + fmtPrice(pos.mark) + " $)." : ".");
+    $("sl-trigger").disabled = false;
+    $("sl-trigger").value = action === "set_sl" && pos.sl !== null
+      ? String(pos.sl).replace(".", ",") : "";
+    $("sl-trigger").classList.remove("invalid");
+    $("sl-error").hidden = true; $("sl-error").textContent = "";
+    $("sl-warn").hidden = true; $("sl-warn").textContent = "";
     $("close-pct").disabled = false;
     $("close-pct").value = action === "be_plus" ? "10" : "";
     $("close-pct").classList.remove("invalid");
@@ -2590,6 +2701,10 @@
       pendingAction.afterCell = sheetRow(rows, "Novo Stop Loss", "Escolhe a percentagem acima");
     else if (action === "close_pct")
       pendingAction.afterCell = sheetRow(rows, "Depois", "Escolhe a percentagem acima");
+    else if (action === "set_sl") {
+      pendingAction.afterCell = sheetRow(rows, "Novo Stop Loss (trigger)", "Escreve o preço trigger acima");
+      pendingAction.pnlTriggerCell = sheetRow(rows, "PnL estimado no trigger", "Escreve o preço trigger acima");
+    }
     else
       sheetRow(rows, "Depois", "Posição fechada por completo");
     var confirmBtn = $("sheet-confirm");
@@ -2605,9 +2720,11 @@
     }
     $("sheet-note").textContent = sheetNoteText(false);
     if (action === "close_pct" || action === "be_plus") updateClosePctUI();
+    if (action === "set_sl") updateSetSlUI();
     $("action-sheet").hidden = false;
     document.body.style.overflow = "hidden";
-    if (action === "close_pct" || action === "be_plus") $("close-pct").focus();
+    if (action === "set_sl") $("sl-trigger").focus();
+    else if (action === "close_pct" || action === "be_plus") $("close-pct").focus();
     else $("sheet-cancel").focus();
     if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.impactOccurred("light"); } catch(e){} }
   }
@@ -2630,6 +2747,10 @@
       $("close-pct").focus();
       return;
     }
+    if (pendingAction.action === "set_sl" && updateSetSlUI() === null) {
+      $("sl-trigger").focus();
+      return;
+    }
     var act = pendingAction;
     var btn = this, cancel = $("sheet-cancel");
     var originalText = btn.textContent;
@@ -2638,6 +2759,7 @@
       : (ACTION_INFO[act.action].verb + " · " + act.pos.symbol);
     btn.disabled = true; cancel.disabled = true;
     $("close-pct").disabled = true;
+    $("sl-trigger").disabled = true;
     btn.textContent = "A confirmar na app…";
     $("sheet-note").textContent = "A confirmar aqui na app — aguarda o estado do pedido…";
     /* Confirmação na app pela fila bridge (sem sendData, sem fechar a
@@ -2648,13 +2770,15 @@
         ? { action: act.scope === "positive" ? "close_positive" : "close_all" }
         : { action: act.action, symbol: act.pos.symbol,
             closePct: act.action === "close_pct" ? act.closePct : undefined,
-            bePlusPct: act.action === "be_plus" ? act.bePlusPct : undefined },
+            bePlusPct: act.action === "be_plus" ? act.bePlusPct : undefined,
+            triggerPrice: act.action === "set_sl" ? act.triggerPrice : undefined },
       {
         label: label,
         fallback: function(reason){
           /* Sem reserva pelo bot: nunca fechar a app nem duplicar.
              Erro visível na folha e no topo, botões repostos. */
           $("close-pct").disabled = false;
+          $("sl-trigger").disabled = false;
           btn.disabled = false; cancel.disabled = false;
           btn.textContent = originalText;
           var msg = fmtTimeSec(Date.now()) + " · " + label +
@@ -2677,6 +2801,7 @@
         },
         onFailed: function(message){
           $("close-pct").disabled = false;
+          $("sl-trigger").disabled = false;
           btn.disabled = false; btn.textContent = originalText;
           cancel.disabled = false; cancel.textContent = "Cancelar";
           $("sheet-note").textContent = message || sheetNoteText(!!act.bulk);
@@ -2798,6 +2923,7 @@
     pendingAction = { bulk: true, scope: scope, positions: list };
     sheetReturnFocus = btn || null;
     $("pct-editor").hidden = true;
+    $("sl-editor").hidden = true;
     $("sheet-title").textContent = isPos ? "Fechar todas positivas" : "Fechar tudo";
     $("sheet-sub").textContent = isPos
       ? "Tem a certeza de que queres fechar " +
@@ -2922,7 +3048,7 @@
 
     var actions = document.createElement("div"); actions.className = "posactions";
     [["Fechar","close","close"], ["BE","be","be"], ["BE+","be_plus","beplus"],
-     ["Fechar %","close_pct","closepct"]].forEach(function(a){
+     ["Fechar %","close_pct","closepct"], ["Definir SL","set_sl","setsl"]].forEach(function(a){
       var b = document.createElement("button");
       b.type = "button"; b.className = "act " + a[2]; b.textContent = a[0];
       b.setAttribute("aria-label", a[0] + " " + pos.symbol);
@@ -2983,7 +3109,7 @@
         ? "Os valores vieram ocultos neste snapshot. Carrega em Atualizar posições no bot, ou alterna Valores, para pedires um snapshot com saldo, margem e PnL visíveis."
         : "Os valores vieram ocultos neste snapshot. Para os veres, abre esta Mini App pelo botão de teclado do /app dentro do @merencpe_BOT e ativa os Valores.");
     } else if (!canAct()) {
-      showSnapNotice("Estás a ver o snapshot do bot. Para Fechar, BE, BE+ ou Fechar %, abre a Mini App pelo /app dentro do @merencpe_BOT.");
+      showSnapNotice("Estás a ver o snapshot do bot. Para Fechar, BE, BE+, Fechar % ou Definir SL, abre a Mini App pelo /app dentro do @merencpe_BOT.");
     } else {
       showSnapNotice("");
     }
@@ -3509,7 +3635,8 @@
       "<p>Ao confirmares aqui, o pedido entra na fila segura e o motor revalida saldo, preço e limite de posições antes de executar. Acompanhas o estado na app; não repitas enquanto estiver em curso.</p>" },
     posicoes: { title: "Posições reais · Apex", body:
       "<p>Os cartões vêm num <b>snapshot assinado gerado pelo bot</b> ao enviares <b>/app</b> no @merencpe_BOT: símbolo, PnL, direção e alavancagem, margem, entrada, atual, TP e SL.</p>" +
-      "<p><b>Fechar, BE, BE+ e Fechar %</b> abrem a confirmação aqui na app. Em <b>Fechar %</b> o campo vem em branco: escreves a percentagem conforme o mercado (por exemplo 20, entre 1% e 99%) ou usas os atalhos 20/25/50/75. Ao confirmares aqui na app, o pedido entra na fila segura e vês o estado sem a Mini App fechar — nada executa sem essa confirmação.</p>" +
+      "<p><b>Fechar, BE, BE+, Fechar % e Definir SL</b> abrem a confirmação aqui na app. Em <b>Definir SL</b> escreves o preço trigger exato (vírgula decimal, ex.: 0,003626 ou 39,57): num <b>LONG</b> tem de ficar abaixo do preço atual e num <b>SHORT</b> acima; vês o SL atual, o novo trigger e o PnL % estimado no trigger antes de confirmar. Se já houver um SL melhor, a app avisa que confirmar substitui e piora a proteção. Serve para repor um SL em falta sem depender do BE/BE+.</p>" +
+      "<p>Em <b>Fechar %</b> o campo vem em branco: escreves a percentagem conforme o mercado (por exemplo 20, entre 1% e 99%) ou usas os atalhos 20/25/50/75. Ao confirmares aqui na app, o pedido entra na fila segura e vês o estado sem a Mini App fechar — nada executa sem essa confirmação.</p>" +
       "<p><b>Fechar todas positivas</b> (verde) fecha só as posições com PnL positivo; <b>Fechar tudo</b> (vermelho) fecha positivas e negativas. Acima dos botões vês a <b>soma do PnL das positivas, das negativas e o total</b> em aberto — em $ com Valores Mostrados; com Ocultos, o $ fica mascarado (•••• $) e aparece a soma em %. Os dois pedem sempre a confirmação adicional <b>“Tem a certeza de que queres fechar…?”</b>, com os símbolos afetados e o PnL de cada um, antes de o pedido entrar na fila.</p>" +
       "<p><b>Auto-proteção:</b> BE aos <b>+10%</b> de PnL (protege +1%), BE+ aos <b>+50%</b> (protege +20%) e <b>trailing stop folgado</b> aos <b>+30%</b>: o SL passa a proteger o <b>máximo PnL −25 pontos</b> (máx. +30% → protege +5%; máx. +50% → protege +25%; máx. +80% → +55%), só sobe e nunca piora um SL já melhor. O selo <b>Trailing +X% ✓</b> no cartão mostra a % protegida pelo SL real.</p>" +
       "<p>Máx. <b>15 posições abertas</b>. Atualizar pede um snapshot novo ao bot.</p>" },
