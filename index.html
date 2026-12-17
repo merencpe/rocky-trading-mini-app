@@ -837,9 +837,12 @@
       "Fecha e volta a abrir a Mini App pelo botão de teclado do <b>/app</b> dentro do <b>@merencpe_BOT</b>.";
     outside.hidden = false;
   }
-  /* Agir = confirmar na app pela fila bridge (initData + backend) ou,
-     em reserva, enviar ao bot por sendData. */
-  function canAct(){ return canSendData || !!initData; }
+  /* Agir = confirmar SEMPRE na app pela fila bridge. A sessão pode vir
+     do initData (botão inline) ou do token guardado de 7 dias (botão
+     de teclado, sem initData): o backend aceita os dois. Nunca há
+     reserva por sendData nas operações — sendData fecha a Mini App e
+     criava proposta duplicada no bot (caso 1000PEPE 2026-12-17). */
+  function canAct(){ return inTelegram && !!window.fetch; }
 
   /* ---------- Sessão no backend + fila bridge ----------
      Ao abrir dentro do Telegram, valida o initData no backend e
@@ -1065,13 +1068,13 @@
     if (!initData && !backendSessionToken) {
       backendSessionState = "error"; backendBridgeReady = false;
       backendLastError = "init_data_missing: sem sessão do Telegram nesta abertura";
-      setState("error", "sem sessão do Telegram nesta abertura · continua pelo bot");
+      setState("error", "sem sessão nesta abertura · reabre pelo botão inline do /app");
       return Promise.resolve(false);
     }
     if (!window.fetch) {
       backendSessionState = "error"; backendBridgeReady = false;
       backendLastError = "fetch_unavailable: verificação não suportada aqui";
-      setState("error", "verificação não suportada aqui · continua pelo bot");
+      setState("error", "verificação não suportada aqui");
       return Promise.resolve(false);
     }
     var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
@@ -1122,7 +1125,7 @@
         setTimeout(flushRequestErrors, 0);
         setState("ok", backendBridgeReady
           ? "ligado · dono confirmado · confirma na app"
-          : "ligado · dono confirmado · sem fila · continua pelo bot");
+          : "ligado · dono confirmado · sem fila (erro visível ao confirmar)");
         return true;
       }
       backendSessionState = "error"; backendBridgeReady = false;
@@ -1133,7 +1136,7 @@
         : (res.status === 401 || res.status === 403 || ownerExplicitlyFalse(data))
         ? "respondeu · dono não confirmado (" + res.status + ")"
         : "erro na verificação (" + res.status + ")";
-      setState("error", base + (detail ? ": " + detail : "") + " · continua pelo bot");
+      setState("error", base + (detail ? ": " + detail : ""));
       return false;
     }).catch(function (err) {
       if (timer) clearTimeout(timer);
@@ -1141,9 +1144,9 @@
       backendSessionState = "error"; backendBridgeReady = false;
       backendLastError = exactErrorText(err);
       if (err && err.name === "AbortError")
-        setState("error", "sem resposta (tempo esgotado) · continua pelo bot");
+        setState("error", "sem resposta (tempo esgotado)");
       else
-        setState("error", "sem ligação ao backend · continua pelo bot");
+        setState("error", "sem ligação ao backend");
       return false;
     });
     return backendSessionPromise;
@@ -1355,9 +1358,8 @@
     confirm.className = "confirm " + (isLong ? "long" : "short");
     if (canAct()) {
       confirm.disabled = false;
-      confirm.textContent = initData
-        ? "Confirmar " + (isLong ? "BUY" : "SELL") + " aqui na app"
-        : "Enviar " + (isLong ? "BUY" : "SELL") + " ao bot para confirmar";
+      confirm.textContent =
+        "Confirmar " + (isLong ? "BUY" : "SELL") + " aqui na app";
     } else {
       confirm.disabled = true;
       confirm.textContent = "Abre no @merencpe_BOT para enviar";
@@ -1401,57 +1403,15 @@
     }, {
       label: label,
       fallback: function(reason){
-        if (!canSendData) {
-          btn.disabled = false; back.disabled = false;
-          btn.textContent = originalText;
-          setProposalState("error", fmtTimeSec(Date.now()) + " · " + label +
-            " · reserva_bot: " + (reason || "backend indisponível") +
-            " e sem ligação ao bot nesta abertura. Nada foi executado. Abre pelo /app no @merencpe_BOT.");
-          return;
-        }
+        /* Sem reserva pelo bot: nunca fechar a app nem duplicar a
+           proposta. Erro visível no topo, botões repostos. */
+        btn.disabled = false; back.disabled = false;
+        btn.textContent = originalText;
         setProposalState("error", fmtTimeSec(Date.now()) + " · " + label +
-          " · fila: " + (reason || "indisponível") +
-          " — a enviar reserva pelo bot; confirma na conversa do @merencpe_BOT.");
-        var payload = {
-          type: "rocky_trading_order",
-          version: 2,
-          environment: "real",
-          symbol: pending.coin + "USDT",
-          direction: pending.direction,
-          sizingMode: "balance_pct",
-          balancePct: pending.balancePct,
-          marginPctOfBalance: pending.balancePct,
-          maxBalancePct: MAX_BALANCE_PCT,
-          leverage: pending.leverage,
-          orderValuePctOfBalance: Math.round(pending.balancePct * pending.leverage * 100) / 100,
-          maxOpenPositions: MAX_OPEN_POSITIONS,
-          tpPct: pending.tp,
-          slPct: pending.sl,
-          ts: Date.now()
-        };
-        btn.textContent = "A enviar ao bot…";
-        try {
-          tg.sendData(JSON.stringify(payload));
-          setTimeout(function(){ try { tg.close(); } catch(e){} }, 350);
-          setTimeout(function(){
-            if (btn.disabled) {
-              btn.disabled = false; back.disabled = false;
-              btn.textContent = originalText;
-              recordRequestError({label: label, action: "open",
-                symbol: pending.coin + "USDT", stage: "reserva_bot",
-                reason: "senddata_unconfirmed",
-                detail: "sendData sem confirmação: a Mini App não fechou em 2,2s; " +
-                  "o pedido pode não ter chegado ao bot. Nada foi executado por esta via."});
-            }
-          }, 2200);
-        } catch (e) {
-          btn.disabled = false; back.disabled = false;
-          btn.textContent = "Não foi possível enviar — tenta outra vez";
-          recordRequestError({label: label, action: "open",
-            symbol: pending.coin + "USDT", stage: "reserva_bot",
-            reason: exactErrorText(e), detail: exactErrorText(e)});
-        }
-      },
+          " · fila indisponível: " + (reason || "backend indisponível") +
+          ". Nada foi executado nem enviado ao bot, e a app não fechou. " +
+          "Toca em Atualizar app e tenta outra vez; se continuar, fecha e " +
+          "reabre pelo botão inline do /app no @merencpe_BOT (sessão nova).")      },
       onDone: function(){
         btn.textContent = "Concluído ✓";
         back.disabled = false;
@@ -2049,36 +2009,23 @@
     return new Date(ms).toLocaleTimeString("pt-PT", {hour:"2-digit", minute:"2-digit"});
   }
   function sendToBot(payload, btn, busyText, diag){
-    var original = btn ? btn.innerHTML : "";
-    if (btn) { btn.disabled = true; btn.textContent = busyText; }
-    try {
-      tg.sendData(JSON.stringify(payload));
-      setTimeout(function(){ try { tg.close(); } catch(e){} }, 350);
-      /* Se a Mini App não fechar, o pedido pode não ter chegado ao bot
-         (moldura que não repassa a ponte): repõe o botão e explica, em
-         vez de ficar morto. */
-      setTimeout(function(){
-        if (btn && btn.disabled) {
-          btn.disabled = false; btn.innerHTML = original;
-          var detail = "sendData sem confirmação: a Mini App não fechou em 2,2s, " +
-            "por isso o pedido pode não ter chegado ao bot. Fecha e abre pelo " +
-            "botão de teclado do /app dentro do @merencpe_BOT, ou escreve /posicoes no bot.";
-          if (diag) recordRequestError({label: diag.label, action: diag.action,
-            symbol: diag.symbol, stage: "reserva_bot",
-            reason: "senddata_unconfirmed", detail: detail});
-          else setProposalState("error", fmtTimeSec(Date.now()) + " · reserva_bot: " + detail);
-          showSnapNotice(detail);
-          if (diag && diag.onUnconfirmed) diag.onUnconfirmed(detail);
-        }
-      }, 2200);
-      return true;
-    } catch (e) {
-      var exact = exactErrorText(e);
-      if (diag) recordRequestError({label: diag.label, action: diag.action,
-        symbol: diag.symbol, stage: "reserva_bot", reason: exact, detail: exact});
-      if (btn) { btn.disabled = false; btn.textContent = "Não foi possível enviar — tenta outra vez"; }
+    /* Nunca sendData: fecha a Mini App (limitação do Telegram) e já
+       duplicou propostas. Atualizar/valores/posições fazem-se pelo
+       backend dentro da app (initData ou sessão guardada); sem sessão,
+       erro visível e instrução para reabrir pelo botão inline. */
+    if (backendAccountLoaded || initData || backendSessionToken) {
+      try { loadBackendAccount(); } catch(e){}
       return false;
     }
+    var detail = "Sem sessão nesta abertura, por isso nada foi enviado " +
+      "ao bot e a app não fechou. Fecha e reabre pelo botão inline do " +
+      "/app dentro do @merencpe_BOT para gerar sessão nova.";
+    if (diag) recordRequestError({label: diag.label, action: diag.action,
+      symbol: diag.symbol, stage: "sessao", reason: "init_data_missing",
+      detail: detail});
+    setProposalState("error", fmtTimeSec(Date.now()) + " · " + detail);
+    showSnapNotice(detail);
+    return false;
   }
   function showSnapNotice(text){
     var inSnap = !$("pos-snapshot").hidden;
@@ -2091,11 +2038,10 @@
      Com initData + sessão backend + bridge pronta, confirmar NÃO usa
      sendData: cria proposta, confirma com id+hash e acompanha o
      estado (na fila / a executar / concluído / falhou) sem fechar a
-     Mini App. Reserva pelo bot só ANTES de o pedido entrar na fila
-     (sem sessão/bridge, ou backend a responder bridge_not_configured,
-     ou falha de rede ao criar a proposta — proposta por confirmar
-     nunca executa). Depois de confirmado na fila, nunca há reserva:
-     seria duplicar a operação. */
+     Mini App. Não há reserva pelo bot: se a sessão/fila falhar antes
+     de entrar, o erro fica visível na app e nada é enviado — sendData
+     fechava a app e duplicava a proposta. Sessão: initData (inline)
+     ou token guardado de 7 dias (teclado); backend aceita os dois. */
   var bridgeInFlight = false;
   var proposalStateTimer = null, proposalStateFadeTimer = null;
   function setProposalState(state, text){
@@ -2172,8 +2118,17 @@
       if (ui.onFailed) ui.onFailed("pedido em curso");
       return;
     }
-    if (!initData || !window.fetch) {
-      var noSession = !initData ? "init_data_missing" : "fetch_unavailable";
+    if (!initData && !backendSessionToken && !sessionTokenLoaded) {
+      /* Abertura por botão de teclado: sem initData, mas o token de
+         sessão guardado pode ainda estar a carregar do CloudStorage.
+         Esperar por ele antes de declarar sem sessão — era esta a
+         causa de cair para sendData e fechar a app. */
+      setProposalState("checking", ui.label + ": a carregar sessão guardada…");
+      sessionTokenReady().then(function(){ submitBridgeProposal(proposal, ui); });
+      return;
+    }
+    if ((!initData && !backendSessionToken) || !window.fetch) {
+      var noSession = !window.fetch ? "fetch_unavailable" : "init_data_missing";
       recordRequestError({label: ui.label, action: proposal.action,
         symbol: proposal.symbol, stage: "sessao", reason: noSession,
         detail: noSession + " — pedido não entrou na fila"});
@@ -2370,24 +2325,14 @@
     });
   }
   function sheetNoteText(bulk){
-    if (initData)
-      return "Confirmas aqui na app: o pedido entra na fila segura, o motor revalida " +
-        (bulk ? "as posições atuais " : "") +
-        "e executa (normalmente segundos). Vês o estado aqui — a Mini App não fecha. " +
-        "Se o backend não estiver disponível, vai pelo bot como reserva.";
-    if (canSendData)
-      return "Ao confirmares, o pedido vai ao bot e a Mini App fecha " +
-        "(é assim que o Telegram entrega o pedido). Nada executa já: o bot mostra o resumo " +
-        "final e só executa depois da tua confirmação na conversa.";
-    return "Nesta abertura não há ligação ao bot nem sessão da app, por isso o pedido " +
-      "não pode ser enviado daqui. Fecha e abre a Mini App pelo botão de teclado do /app " +
-      "dentro do @merencpe_BOT. Cancelar fica na app.";
+    return "Confirmas aqui na app: o pedido entra na fila segura, o motor revalida " +
+      (bulk ? "as posições atuais " : "") +
+      "e executa (normalmente segundos). Vês o estado aqui — a Mini App não fecha. " +
+      "Se a fila falhar, o erro aparece aqui e nada é enviado ao bot.";
   }
-  /* Confirmação dentro da app: tocar em Fechar/BE/BE+/Fechar % NÃO
-     sai logo para o bot. Abre esta folha com o resumo da ação; Cancelar
-     fica na app. Só o Confirmar envia o sendData — e é esse envio que
-     fecha a Mini App (limitação do Telegram), por isso a confirmação
-     final e a execução continuam a ser no bot, como antes. */
+  /* Confirmação dentro da app: tocar em Fechar/BE/BE+/Fechar % abre
+     esta folha com o resumo; Cancelar fica na app e o Confirmar entra
+     na fila bridge sem fechar a Mini App. Sem sendData, sem bot. */
   var pendingAction = null, sheetReturnFocus = null;
   /* Registo de fechos parciais por posição (só símbolo/direção/entrada/%,
      sem valores nem segredos) no CloudStorage do Telegram, para não
@@ -2707,49 +2652,18 @@
       {
         label: label,
         fallback: function(reason){
-          if (!canSendData) {
-            $("close-pct").disabled = false;
-            btn.disabled = false; cancel.disabled = false;
-            btn.textContent = originalText;
-            $("sheet-note").textContent =
-              fmtTimeSec(Date.now()) + " · " + (reason || "Backend indisponível") +
-              " e sem ligação ao bot nesta abertura. Nada foi executado. " +
-              "Fecha e abre a Mini App pelo botão de teclado do /app dentro do @merencpe_BOT.";
-            return;
-          }
-          $("sheet-note").textContent =
-            fmtTimeSec(Date.now()) + " · Fila: " + (reason || "indisponível") +
-            " — a enviar reserva pelo bot; confirma na conversa do @merencpe_BOT.";
-          var payload = act.bulk
-            ? { type: "rocky_trading_close_all", scope: act.scope }
-            : { type: "rocky_trading_position_action",
-                symbol: act.pos.symbol, action: act.action,
-                closePct: act.action === "close_pct" ? act.closePct : undefined,
-                bePlusPct: act.action === "be_plus" ? act.bePlusPct : undefined };
-          cancel.disabled = false;
-          var sent = sendToBot(payload, btn, "A enviar ao bot…", {
-            label: label,
-            action: act.bulk ? (act.scope === "positive" ? "close_positive" : "close_all") : act.action,
-            symbol: act.bulk ? "" : act.pos.symbol,
-            onUnconfirmed: function(detail){
-              $("close-pct").disabled = false;
-              btn.textContent = originalText;
-              cancel.textContent = "Cancelar";
-              $("sheet-note").textContent = detail + " Nada foi executado por esta via.";
-            }
-          });
-          if (!sent) {
-            $("close-pct").disabled = false;
-            btn.textContent = originalText;
-            return;
-          }
-          /* Reserva pelo bot: não registar fecho parcial aqui — ainda
-             falta a confirmação final no bot, logo não é fiável. */
-          if (!act.bulk && act.action === "close") {
-            delete partialStore[partialKey(act.pos)]; savePartialStore();
-          }
-          /* Não fechar a folha por timer: se o sendData não fechar a
-             Mini App, o erro tem de ficar visível aqui (onUnconfirmed). */
+          /* Sem reserva pelo bot: nunca fechar a app nem duplicar.
+             Erro visível na folha e no topo, botões repostos. */
+          $("close-pct").disabled = false;
+          btn.disabled = false; cancel.disabled = false;
+          btn.textContent = originalText;
+          var msg = fmtTimeSec(Date.now()) + " · " + label +
+            " · fila indisponível: " + (reason || "backend indisponível") +
+            ". Nada foi executado nem enviado ao bot, e a app não fechou. " +
+            "Toca em Atualizar app e tenta outra vez; se continuar, fecha e " +
+            "reabre pelo botão inline do /app no @merencpe_BOT (sessão nova).";
+          $("sheet-note").textContent = msg;
+          setProposalState("error", msg);
         },
         onDone: function(){
           if (!act.bulk && act.action === "close_pct")
