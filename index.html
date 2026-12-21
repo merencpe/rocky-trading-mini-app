@@ -1484,6 +1484,19 @@
       onDone: function(){
         btn.textContent = "Concluído ✓";
         back.disabled = false;
+        /* Não deixar o resumo bloqueado depois do resultado: mostrar
+           o Concluído por instantes e abrir logo Posições, já com o
+           formulário reposto para a próxima operação. */
+        setTimeout(function(){
+          if ($("summary").hidden) return;
+          pending = null;
+          $("summary").hidden = true;
+          $("formview").hidden = false;
+          btn.disabled = false;
+          btn.textContent = originalText;
+          activateTab($("tab-posicoes"));
+          window.scrollTo(0, 0);
+        }, 800);
       },
       onFailed: function(){
         btn.disabled = false; back.disabled = false;
@@ -2192,11 +2205,14 @@
       throw err;
     });
   }
-  function proposalStatusText(status, label){
-    if (status === "pending_confirmation") return label + ": a confirmar na app…";
-    if (status === "queued") return label + ": na fila — a aguardar o motor (segundos). Não repitas.";
-    if (status === "claimed") return label + ": a executar…";
-    return label + ": " + status;
+  function proposalStatusText(status, label, startedAt){
+    var elapsed = startedAt
+      ? " (" + Math.max(0, Math.round((Date.now() - startedAt) / 1000)) + "s)"
+      : "";
+    if (status === "pending_confirmation") return label + ": a confirmar na app…" + elapsed;
+    if (status === "queued") return label + ": na fila — a aguardar o motor. Não repitas." + elapsed;
+    if (status === "claimed") return label + ": a executar na Apex…" + elapsed;
+    return label + ": " + status + elapsed;
   }
   /* ui: {label, fallback(), onDone(data), onFailed(message), onTimeout()} */
   function submitBridgeProposal(proposal, ui){
@@ -2223,6 +2239,7 @@
       ui.fallback(noSession); return;
     }
     bridgeInFlight = true;
+    var proposalStartedAt = Date.now();
     setProposalState("checking", ui.label + ": a verificar sessão…");
     ensureBackendSession().then(function(sessionOk){
       if (!sessionOk || !backendBridgeReady) {
@@ -2361,13 +2378,13 @@
                 ": ainda em curso após 90s — continua a acompanhar em fundo. NÃO repitas; atualiza as posições dentro de momentos.");
               if (ui.onTimeout) ui.onTimeout();
             } else if (!timeoutShown && status) {
-              setProposalState("checking", proposalStatusText(status, ui.label));
+              setProposalState("checking", proposalStatusText(status, ui.label, proposalStartedAt));
             }
-            setTimeout(poll, timeoutShown ? 5000 : 700);
+            setTimeout(poll, timeoutShown ? 5000 : 300);
           }
           if (out.data.status === "queued" || out.data.status === "claimed") {
-            setProposalState("checking", proposalStatusText(out.data.status, ui.label));
-            setTimeout(poll, 250);
+            setProposalState("checking", proposalStatusText(out.data.status, ui.label, proposalStartedAt));
+            setTimeout(poll, 100);
             return;
           }
           setProposalState("checking", ui.label + ": a confirmar na app…");
@@ -2383,14 +2400,14 @@
                 return;
               }
               if (conf.ok) setProposalState("checking",
-                proposalStatusText(conf.data.status || "queued", ui.label));
+                proposalStatusText(conf.data.status || "queued", ui.label, proposalStartedAt));
               else noteTransient("confirmar", exactErrorText(null, conf));
               /* Erro/rede na confirmação: o estado na fila decide, mas
                  o erro exato fica visível e guardado (noteTransient). */
-              setTimeout(poll, 250);
+              setTimeout(poll, 100);
             }).catch(function(err){
               noteTransient("confirmar", exactErrorText(err));
-              setTimeout(poll, 250);
+              setTimeout(poll, 100);
             });
         }).catch(function(err){
           /* Falha de rede ao criar: proposta por confirmar nunca
@@ -3114,6 +3131,10 @@
           btn.textContent = "Concluído ✓";
           cancel.disabled = false; cancel.textContent = "Fechar";
           $("sheet-note").textContent = "Concluído. As posições foram atualizadas aqui na app.";
+          setTimeout(function(){
+            if (!$("action-sheet").hidden && pendingAction === act)
+              closeActionSheet();
+          }, 800);
         },
         onFailed: function(message){
           $("close-pct").disabled = false;
