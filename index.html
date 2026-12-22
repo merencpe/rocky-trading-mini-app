@@ -3014,7 +3014,7 @@
       sheetRow(rows, "Proteção", "BE " + fmtPctValue(Math.max(0, protPct || 0)) + "% já aplicado", "warn");
     else
       sheetRow(rows, "Proteção", "Sem BE/BE+ aplicado");
-    /* Trailing stop folgado: ativa aos +30% PnL, protege máximo−25.
+    /* Trailing stop folgado: ativa aos +30% PnL, protege máximo−29.
        Estado vem do motor (backend); % mostrada deriva do SL real. */
     if (pos.trailingStatus === "active" || pos.trailingStatus === "applied")
       sheetRow(rows, "Trailing stop",
@@ -3027,7 +3027,7 @@
         "Falhou a última tentativa — nova tentativa automática", "warn");
     else
       sheetRow(rows, "Trailing stop",
-        "Ativa aos +30% PnL · protege máximo −25 pontos");
+        "Ativa aos +30% PnL · protege máximo −29 pontos");
     if (action === "be")
       sheetRow(rows, "Novo Stop Loss", priceOrDash(pos.entry) + " (entrada)");
     else if (action === "be_plus")
@@ -3343,7 +3343,7 @@
       entryBadge.title = "Trailing stop ativo" +
         (pos.maxPnlPct !== null
           ? " · máximo PnL +" + fmtPctValue(pos.maxPnlPct) + "%" : "") +
-        " · protege máximo −25 pontos";
+        " · protege máximo −29 pontos";
     } else if (badgeBe === "BE+" && hasClosed) {
       entryBadge = document.createElement("span"); entryBadge.className = "posbadge";
       entryBadge.textContent = "BE+ " + fmtPctValue(badgeClosedPct) + "% ✓";
@@ -4007,7 +4007,7 @@
       "<p><b>Fechar, BE, BE+, Fechar % e Definir SL</b> abrem a confirmação aqui na app. Em <b>Definir SL</b> escreves o preço trigger exato (vírgula decimal, ex.: 0,003626 ou 39,57): num <b>LONG</b> tem de ficar abaixo do preço atual e num <b>SHORT</b> acima; vês o SL atual, o novo trigger e o PnL % estimado no trigger antes de confirmar. Se já houver um SL melhor, a app avisa que confirmar substitui e piora a proteção. Serve para repor um SL em falta sem depender do BE/BE+.</p>" +
       "<p>Em <b>Fechar %</b> o campo vem em branco: escreves a percentagem conforme o mercado (por exemplo 20, entre 1% e 99%) ou usas os atalhos 20/25/50/75. Ao confirmares aqui na app, o pedido entra na fila segura e vês o estado sem a Mini App fechar — nada executa sem essa confirmação.</p>" +
       "<p><b>Fechar todas positivas</b> (verde) fecha só as posições com PnL positivo; <b>Fechar tudo</b> (vermelho) fecha positivas e negativas. Acima dos botões vês a <b>soma do PnL das positivas, das negativas e o total</b> em aberto — em $ com Valores Mostrados; com Ocultos, o $ fica mascarado (•••• $) e aparece a soma em %. Os dois pedem sempre a confirmação adicional <b>“Tem a certeza de que queres fechar…?”</b>, com os símbolos afetados e o PnL de cada um, antes de o pedido entrar na fila.</p>" +
-      "<p><b>Auto-proteção:</b> BE aos <b>+10%</b> de PnL (protege +1%), BE+ aos <b>+50%</b> (protege +20%) e <b>trailing stop folgado</b> aos <b>+30%</b>: o SL passa a proteger o <b>máximo PnL −25 pontos</b> (máx. +30% → protege +5%; máx. +50% → protege +25%; máx. +80% → +55%), só sobe e nunca piora um SL já melhor. O selo <b>Trailing +X% ✓</b> no cartão mostra a % protegida pelo SL real.</p>" +
+      "<p><b>Auto-proteção:</b> BE aos <b>+10%</b> de PnL (protege +1%), BE+ aos <b>+50%</b> (protege +20%) e <b>trailing stop folgado</b> aos <b>+30%</b>: o SL passa a proteger o <b>máximo PnL −29 pontos</b> (máx. +30% → protege +1%; máx. +50% → protege +21%; máx. +80% → +51%), só sobe e nunca piora um SL já melhor. O selo <b>Trailing +X% ✓</b> no cartão mostra a % protegida pelo SL real.</p>" +
       "<p><b>Medidor de risco:</b> risco não protegido = perda face à entrada se o SL disparar, em % da conta atual (SL autónomo confirmado; sem ele, o SL de abertura, assinalado). BE/trailing contam risco 0 e o lucro protegido aparece à parte. Sem SL, o risco é desconhecido e o total é um mínimo. Regra: até <b>5% da conta</b>, alvo <b>6–8 posições</b> — só avisos, nunca bloqueia.</p>" +
       "<p>Máx. <b>15 posições abertas</b>. Atualizar pede um snapshot novo ao bot.</p>" },
     historico: { title: "Histórico", body:
