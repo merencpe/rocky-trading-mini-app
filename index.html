@@ -1257,7 +1257,9 @@
   function markChips(box, active){
     Array.prototype.forEach.call(box.children, function(c){ c.classList.toggle("on", c === active); });
   }
-  chips("symbol-chips", ["BTC","ETH","SOL","BNB","XRP","HYPE"], "symbol", "");
+  /* Favoritos (2026-12-26, Pedro): as 10 moedas mais correlacionadas
+     com o BTC; BTC continua na lista completa de símbolos. */
+  chips("symbol-chips", ["BNB","ADA","ENS","LINK","SOL","SUI","DOGE","ETH","XRP","AVAX"], "symbol", "");
   chips("balancepct-chips", [1,2,3], "balancepct", "%");
   chips("lev-chips", [1,2,3,5,7,10], "leverage", "x");
   chips("tp-chips", [null,"0,5",1,2,3,5], "tp", "%");
